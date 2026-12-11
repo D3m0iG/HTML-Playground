@@ -338,8 +338,9 @@ function showRecords() {
 }
 const chEncode = o => linkSafe(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));
 function openChallenge() {
-  const code = location.hash.slice(4); history.replaceState(null, '', location.pathname + location.search);
+  const code = location.hash.slice(4);
   if (screen === 'play' || ED || document.body.classList.contains('editing')) return toast('Finish what you are doing, then open the challenge link again');
+  history.replaceState(null, '', location.pathname + location.search);
   try {
     if (code.length > 30000 || !/^[A-Za-z0-9_-]*$/.test(code)) throw 0;
     const o = JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g, '+').replace(/_/g, '/'))))), L = typeof o.l === 'string' && baseLevels().find(x => x.id === o.l);
@@ -357,7 +358,7 @@ addEventListener('hashchange', openHash);
 const SCREEN_ACTIONS = {
   drill(arg) {      // practice loop around the bucket where this level is lost most
     const [id, n] = String(arg).split(':'), L = allLevels().find(l => l.id === id), b = Math.max(0, Math.min(19, Math.floor(+n))); if (!L) return;
-    compile(L); const x0 = Math.max(0, Math.floor(L.endX * b / 20) - 5 * T), x1 = Math.min(L.endX, Math.floor(L.endX * (b + 1) / 20) + 3 * T);
+    compile(L); const x0 = Math.max(0, Math.floor(L.endX * b / 20) - 5 * T), x1 = Math.min(L.endX - 2 * T, Math.floor(L.endX * (b + 1) / 20) + 3 * T);
     const S0 = stateAt(L, x0); startLevel(L, true, 'levels', { start: S0 });
     G.loop = { a: Object.assign(clone(S0), { steps: 0 }), end: x1, reps: 0 };
     const lb = document.getElementById('loopBtn'); if (lb) { lb.textContent = 'LOOP 0'; lb.setAttribute('aria-pressed', 'true'); }

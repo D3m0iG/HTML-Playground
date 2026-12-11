@@ -1,5 +1,5 @@
 // Offline support. Network first, so a new version always wins when online; the cache is the fallback.
-const CACHE = 'pulse-runner-v7';
+const CACHE = 'pulse-runner-v8';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'js/sim.js', 'js/meta.js', 'js/screens.js', 'js/game.js',
   ...['player', 'player2', 'player3', 'player4', 'player5', 'player6', 'player7', 'player8', 'crystal', 'portal', 'ball', 'icon-192', 'icon-512'].map(n => 'assets/' + n + '.png'),
   ...['bg', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6'].map(n => 'assets/' + n + '.jpg')];

@@ -723,7 +723,7 @@ const pickChunk = (r, d) => { const pool = CHUNKS.map((c, k) => k).filter(k => C
 function endlessLevel(seed, count = 10, start = 1) {
   const r = rng(seed), ids = [];
   for (let n = 0; n < count; n++) ids.push(pickChunk(r, Math.min(5, start + Math.floor(n * (6 - start) / count))));
-  return verifyChunks(ids, [], { id: 'e' + seed, name: 'Endless ' + seed, diff: Math.min(5, start + 1), song: seed % 6, bg: seed % 6, pal: seed % 6 }, r);
+  return verifyChunks(ids, [], { id: 'en' + seed, name: 'Endless ' + seed, diff: Math.min(5, start + 1), song: seed % 6, bg: seed % 6, pal: seed % 6 }, r);
 }
 // dailyLevel('YYYY-MM-DD'): about 45 s, difficulty 1 to 4, three coins, the same for everyone on that date
 function dailyLevel(date) {

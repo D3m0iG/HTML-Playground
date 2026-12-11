@@ -155,3 +155,14 @@ Legenda: [x] visto a funcionar no Chromium headless · [ ] não testado
   - Não corrigido (risco baixo): aviso quando `persist()` falha por falta de espaço; teclas reservadas na importação do save
 - [x] Juntado ao `main` (c180f81) a pedido do Luís; jogo em https://d3m0ig.github.io/HTML-Playground/experiments/pulse-runner/
 - [ ] Não testado: toque em telemóvel real, som ouvido, jogar sem rede, dificuldade agradável à mão, ecrã inteiro, botão de copiar
+
+## Fase 5 — extras sem Comfy (2026-12-11, ramo claude/pulse-runner-fase5)
+- [x] Treino: botão LOOP repete o troço entre o último ponto de controlo e onde carregaste; "DRILL THIS SPOT" no ecrã "Where I crash" abre um loop do pior troço
+- [x] Modificador "Shield" (começa com escudo que absorve uma pancada; não conta para estrelas). Tentei "Slow" mas torna níveis impossíveis (saltos mais curtos), por isso foi descartado
+- [x] Mundo 4 "Afterglow" (pós-créditos): 3 níveis + chefe "Signal Core" com perseguidor, feitos de troços verificados (`tools/gen_world4.js`); `post:true` não mexe nos créditos, na coroa nem nos totais (6 níveis principais)
+- [x] Records: tabela por nível; link de desafio `#ch=` com o teu melhor fantasma (nada é enviado; corrida não grava nada)
+- [x] 5 cosméticos novos desenhados em código (molduras neon e listras; caras zangada, estrelas, piscadela; mortes faíscas e bolhas) e 2 músicas novas (Afterglow, Signal Core)
+- [x] Definição "play upright" para telemóvel na vertical (imagem pequena)
+- [x] Revisão independente: 4 achados baixos corrigidos (drill do último troço, LOOP após drill, paleta com músicas 6/7, hash do desafio); ids de níveis infinitos passam a `en<seed>`
+- [x] Testes: `node tools/test.js` 53 PASS, 0 FAIL; `/?test` = TEST PASS
+- [ ] Não feito: áreas de toque configuráveis (jogo de um só botão, pouco valor); nada testado em telemóvel real nem ouvido

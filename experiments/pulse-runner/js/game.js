@@ -364,7 +364,7 @@ function loopBack(g) {
 function toggleLoop() {
   if (!G || !G.practice || G.state !== 'run') return;
   if (G.loop) { G.loop = null; const b = document.getElementById('loopBtn'); if (b) { b.textContent = 'LOOP'; b.setAttribute('aria-pressed', 'false'); } return toast('Loop off'); }
-  const a = G.cps.length ? clone(G.cps[G.cps.length - 1]) : Object.assign(newState(G.L, G.opts.mods), { steps: 0 });
+  const a = G.cps.length ? clone(G.cps[G.cps.length - 1]) : Object.assign(G.opts.start ? clone(G.opts.start) : newState(G.L, G.opts.mods), { steps: 0 });
   if (G.S.x < a.x + 3 * T) return toast('Play a little further first, then press LOOP');
   G.loop = { a, end: G.S.x, reps: 0 };
   const b = document.getElementById('loopBtn'); if (b) { b.textContent = 'LOOP 0'; b.setAttribute('aria-pressed', 'true'); }
@@ -1019,7 +1019,7 @@ function edMsg(m) { ED.msg = m; const el = document.getElementById('edMsg'); if 
 function edRead() {
   const L = ED.L;
   L.name = document.getElementById('edName').value.trim() || 'My Level';
-  L.song = +document.getElementById('edSong').value; L.bg = +document.getElementById('edBg').value; L.pal = L.song;
+  L.song = +document.getElementById('edSong').value; L.bg = +document.getElementById('edBg').value; L.pal = L.song % HUES.length;
   L.rows = +document.getElementById('edRows').value;
   if (!L.cols.some(c => c.includes('E'))) setCell(L, L.cols.length + 6, 0, 'E');
   compile(L);
