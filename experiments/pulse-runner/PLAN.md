@@ -104,6 +104,21 @@ Decisões: sem APK (só HTML). Até 5 agentes autorizados; cada ficheiro só tem
 - [~] Vaga 1, agente B (Sonnet): campanha "The Signal", contra-relógio, uma vida, fantasma, loja, missões, XP, medalhas, conquistas, gráfico de mortes, extras do editor, temas, daltónico, teclas e comando, save exportável — `js/game.js`, `index.html`, `sw.js`
 - PONTO DE SITUAÇÃO (2026-12-11, PC desligado a meio): vaga 1 concluída (agentes A e B; `node tools/test.js` = 48 PASS, 0 FAIL). Agente C interrompido a meio da vaga 2: zen, modificadores, modo difícil, infinito, diário e nós bónus já aparecem no código mas NÃO foram verificados; 2 jogadores, peças novas do editor e testes no browser por confirmar. Para retomar: reler `tools/SIM_NOTES.md`, `js/game.js`, `js/screens.js`, `js/meta.js` e terminar a vaga 2, depois vagas 3 e testes finais.
 - [~] Vaga 2, agente C (interrompido): desenhar e ligar as mecânicas novas, modo infinito, desafio diário, zen, modo difícil, 2 jogadores, gatilhos e decoração no editor
+### Auditoria da vaga 2 (2026-12-11, sessão de retoma — só verificação, ainda sem alterações ao código)
+Legenda: [x] visto a funcionar no browser (Chromium headless) · [~] no código mas ainda não verificado · [ ] por fazer
+
+- [x] `node tools/test.js` = 48 PASS, 0 FAIL; `node --check` em todos os JS; `/?test` no browser = TEST PASS (21 níveis + 9 presets difíceis)
+- [x] Os 15 níveis novos (9 tutoriais, 3 chefes, 3 bónus) ganham-se no ciclo real do jogo com o caminho do robô; sem erros na consola
+- [x] Desenho visto em capturas: planador, íman, chaves/portas, gelo, molas, canhão e voo, vento, blocos de batida, escuridão, escudo, muro perseguidor, luz, textos, etiquetas dos portais
+- [x] Campanha completa pelos botões: tutoriais opcionais, chefes a fechar cada mundo, bónus abre com todas as moedas do mundo, créditos, coroa
+- [x] Totais: desbloqueios e conquistas contam só os 6 níveis principais (18 estrelas / 18 moedas); extras têm contagem à parte
+- [x] Zen (nada é guardado), modificadores (não contam para estrelas/medalhas/fantasma e o ecrã diz), modo difícil (marca própria), contra-relógio, desafio diário (melhor + sequência), 2 jogadores (ecrã dividido, só contador guardado), reduzir efeitos (sem tremor nem clarão)
+- [~] Infinito: ecrãs e fim de corrida vistos; a passagem para o 2.º troço NÃO foi vista (o meu script de teste dessincronizou; falta repetir)
+- [~] Editor: paleta por grupos, ferramenta de texto, gatilhos/decoração, dificuldade no CHECK e nos cartões, link partilhado com peças novas e textos — no código, por testar no browser
+- [~] Temas pastel e alto contraste com modo daltónico nas peças novas — por ver em capturas
+- [~] Saves antigos (v1/v2/vaga 1) com a campanha nova — a migração `save.camp.old` existe, por testar com saves semeados
+- [ ] Pequenos ajustes encontrados: avisar no menu MODS que algumas combinações tornam o nível impossível (ex.: mini+espelho no nível 1); números das chaves/portas aparecem invertidos com o espelho; vitória com modificadores em treino conta como "nível terminado"; texto da vitória em modo difícil
+- [ ] Revisão independente (vaga 3), subir versão da cache em `sw.js` se o código mudar, relatório final
 - [ ] Vaga 3, agente D: revisão independente do código
 - [ ] Testes finais no browser feitos por mim
 
