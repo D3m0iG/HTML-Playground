@@ -1,0 +1,123 @@
+# Pulse Runner — Plano
+
+Jogo original do género "auto-runner de ritmo", em HTML e em inglês.
+Legenda: [x] feito e verificado · [~] em curso · [ ] por fazer
+
+Última atualização: 2026-12-11 (fim da Fase 3)
+
+## Fase 1 — Primeira versão jogável (concluída)
+- [x] Confirmar acesso ao ComfyUI local (SDXL base 1.0, sem custos)
+- [x] Script de geração de sprites com remoção do fundo preto (`tools/gen.py`)
+- [x] Sprites: jogador, cristal, portal, cenário
+- [x] Jogo base: cubo, blocos, espinhos, progresso, tentativas, melhor resultado
+- [x] Teste automático do nível com robô
+
+## Fase 2 — Todas as mecânicas + menus (concluída)
+
+### Arte (ComfyUI)
+- [x] 3 cubos novos (4 no total: robô, ciclope, mocho, máscara)
+- [x] 2 cenários novos (caverna de cristal, espaço), um por nível
+- [x] Cenários convertidos para JPEG (de ~1,2 MB para ~120 KB cada)
+
+### Física e mecânicas (`js/sim.js`)
+- [x] Almofadas de salto e anéis de salto
+- [x] Portal de gravidade (correr no teto)
+- [x] Portais de velocidade (lento, normal, rápido, turbo)
+- [x] Modo nave
+- [x] Modo bola
+- [x] Modo onda
+- [x] Portal mini
+- [x] Modo duplo
+- [x] Plataformas móveis e blocos que piscam
+- [x] Moedas secretas (3 por nível)
+
+### Níveis
+- [x] Nível 1 "First Pulse" (cubo, almofadas, anéis, gravidade, velocidade)
+- [x] Nível 2 "Sky Circuit" (nave, mini, bola)
+- [x] Nível 3 "Fracture Line" (plataformas, onda, duplo, nave invertida)
+- [x] Robô de teste por pesquisa: termina os 3 níveis (`node tools/test.js` ou `?test`)
+- [x] As 9 moedas foram alcançadas pelo robô em pelo menos uma execução
+
+### Jogo (`js/game.js`)
+- [x] Música original gerada em código (3 temas) e efeitos sonoros
+- [x] Efeitos visuais: partículas, rasto, fundo a pulsar, mudanças de cor
+- [x] Menu inicial
+- [x] Ecrã de personagens: 4 cubos e 6 cores
+- [x] Seleção de nível com progresso e moedas
+- [x] Pausa e ecrã de nível concluído
+- [x] Modo treino com pontos de controlo (automáticos, Z para criar, X para apagar)
+- [x] Editor de níveis: construir, testar, verificar com o robô, guardar, apagar
+
+### Validação feita
+- [x] Robô termina os 3 níveis (Node e browser)
+- [x] Browser: menus, personagens, 3 níveis, todos os modos desenhados, treino, vitória, pausa, editor, som a tocar
+- [x] Sem erros de código na consola
+
+## Fase 3 — "Faz tudo" (concluída, exceto APK)
+
+### Arte (ComfyUI)
+- [x] 4 cubos novos (8 no total: raposa, alienígena, cavaleiro, dragão)
+- [x] 3 cenários novos (fábrica, torre, tempestade)
+- [x] Textura da bola
+- [ ] Ícone da nave: 2 tentativas no Comfy saíram mal (fundo cinzento; vista de cima). A nave continua desenhada por código
+
+### Mecânicas novas (`js/sim.js`)
+- [x] 3 modos novos: Hopper (salta sozinho), Blink (teletransporte), Flutter (bater asas)
+- [x] Obstáculos: serras, lasers intermitentes, plataformas que caem, espinhos pequenos
+- [x] Anel de gravidade, anel de impulso (dash), almofada de teto
+- [x] Portal espelho e portais de zoom; câmara que acompanha níveis altos
+- [x] 3 níveis novos: "Gear Garden", "Tower Climb" (nível alto), "Mirror Storm"
+
+### Progressão (`js/game.js`)
+- [x] Estrelas (terminar, 3 moedas, à primeira) e moedas totais
+- [x] Cubos, cores e rastos desbloqueáveis (4 estilos de rasto)
+- [x] 10 conquistas e ecrã de estatísticas, com avisos no ecrã
+- [x] Saves antigos (v1 e v2) são convertidos automaticamente
+
+### Editor
+- [x] Todas as peças novas; altura do nível (9 a 18)
+- [x] Desfazer/refazer, selecionar colunas, copiar/colar
+- [x] Testar a partir do sítio onde estás; ver o robô a jogar
+- [x] Exportar/importar por código de texto (códigos inválidos são rejeitados)
+
+### Acabamento
+- [x] Definições: volume da música, volume dos efeitos, reduzir efeitos, ecrã inteiro
+- [x] 6 músicas com introdução, parte principal, pausa e segunda parte
+- [x] Efeitos: cubo a desfazer-se, tremor do ecrã, transições
+- [x] Instalável (PWA) e jogável sem internet depois da primeira visita; botões maiores em ecrãs táteis
+- [ ] APK Android: NÃO feito. Precisa da tua autorização explícita para compilar
+
+### Validação feita (2026-12-11)
+- [x] Robô termina os 6 níveis (`node tools/test.js` e `?test` no browser)
+- [x] As 9 moedas dos níveis 4 a 6 são alcançáveis pelo robô
+- [x] Browser: menus, bloqueios e desbloqueios, estatísticas, conquistas, definições guardadas, vitória com estrelas
+- [x] Browser: modos novos, serras, laser, plataformas que caem, zoom, nível alto e espelho desenhados corretamente
+- [x] Browser: editor (desfazer, refazer, copiar, colar, altura, verificar, guardar, testar aqui, ver robô, exportar, importar com 4 códigos inválidos rejeitados)
+- [x] Ficheiros para jogar offline: serviço ativo e 24 ficheiros em cache
+- [x] Sem erros de código na consola
+
+## Fase 4 — 50 ideias (em curso, iniciada a 2026-12-11)
+
+Decisões: sem APK (só HTML). Até 5 agentes autorizados; cada ficheiro só tem um agente de cada vez.
+
+- [~] Vaga 1, agente A (Opus): mecânicas novas, modificadores, gerador de níveis (infinito e diário), tutoriais, chefes e níveis bónus — `js/sim.js`, `tools/test.js`
+- [~] Vaga 1, agente B (Sonnet): campanha "The Signal", contra-relógio, uma vida, fantasma, loja, missões, XP, medalhas, conquistas, gráfico de mortes, extras do editor, temas, daltónico, teclas e comando, save exportável — `js/game.js`, `index.html`, `sw.js`
+- PONTO DE SITUAÇÃO (2026-12-11, PC desligado a meio): vaga 1 concluída (agentes A e B; `node tools/test.js` = 48 PASS, 0 FAIL). Agente C interrompido a meio da vaga 2: zen, modificadores, modo difícil, infinito, diário e nós bónus já aparecem no código mas NÃO foram verificados; 2 jogadores, peças novas do editor e testes no browser por confirmar. Para retomar: reler `tools/SIM_NOTES.md`, `js/game.js`, `js/screens.js`, `js/meta.js` e terminar a vaga 2, depois vagas 3 e testes finais.
+- [~] Vaga 2, agente C (interrompido): desenhar e ligar as mecânicas novas, modo infinito, desafio diário, zen, modo difícil, 2 jogadores, gatilhos e decoração no editor
+- [ ] Vaga 3, agente D: revisão independente do código
+- [ ] Testes finais no browser feitos por mim
+
+## Não testado / riscos conhecidos
+- Toque em telemóvel real; instalação como app num telemóvel real
+- Em telemóvel na vertical o jogo fica muito pequeno; foi pensado para a horizontal
+- Jogar sem internet: confirmei que os ficheiros ficam guardados, não desliguei a rede para experimentar
+- Ecrã inteiro e botão de copiar código: não experimentados
+- Ninguém jogou os níveis à mão do princípio ao fim: o robô prova que são possíveis, não que a dificuldade é agradável
+- O som foi confirmado como "a tocar" pelo estado do áudio; não foi ouvido
+- O servidor local de teste por vezes corta o primeiro pedido de uma imagem; o jogo repete o pedido sozinho
+- As moedas dos níveis 1 a 3 não foram verificadas de novo nesta fase (a física desses níveis não mudou)
+
+## Ideias para depois (não aprovadas, só sugestões)
+- APK Android (à espera da tua autorização)
+- Afinar dificuldade depois de jogares
+- Ícone da nave feito à mão ou com outro modelo

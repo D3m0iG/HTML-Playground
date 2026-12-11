@@ -1,0 +1,821 @@
+// Pulse Runner — simulation and levels. No DOM here, so the solver and tests can run it anywhere.
+'use strict';
+
+const T = 48, FLOOR = 480;                        // tile size, ground y (the ceiling depends on level height)
+const DT = 1 / 240, SPEED = 420;                  // fixed physics step, base speed (px/s)
+const SIZE = 44, MINI = 24;
+const GRAV = 4200, JUMP = 916, PAD = 1265;        // cube: jump ≈ 2 tiles high, pad ≈ 4
+const BALL_G = 3600, SHIP_A = 1800, SHIP_MAX = 480, TOL = 12;
+const HOP_V = 600, HOP_T = 0.25;                  // hopper: hold longer to jump higher (1 to 4 tiles)
+const FLUT_G = 3000, FLUT_V = 620;                // flutter: every press is a small hop, even in the air
+const FALL_DELAY = 0.35;                          // falling platforms drop this long after being touched
+const GLIDE_V = 90, GLIDE_LIFT = 420, GLIDE_G = 5000;   // glider: held = slow sink, each press = small lift
+const MAG_G = 9000;                               // magnet: pull toward the surface it sticks to
+const ICE_DELAY = 0.12, SPRING_T = 0.6, CANNON_V = 1300, CANNON_G = 2400, WIND_A = 1500;
+const CHASE_V = SPEED * 0.9, CHASE_GAP = 4 * T, CHASE_MAX = 6 * T, INV_T = 0.5;   // chaser: slower than normal speed, faster than slow
+const BPMS = [128, 138, 150, 132, 144, 160];      // per song, must match SONGS in game.js
+const SPEEDS = { 1: 0.8, 2: 1, 3: 1.25, 4: 1.5 };
+const MODES = { C: 'cube', S: 'ship', B: 'ball', W: 'wave', H: 'hopper', K: 'blink', F: 'flutter', P: 'glider', N: 'magnet' };
+const GATES = '1234CSBWHKFmMDdgGzZRrPNUVw(){}';   // full-height gates, triggered by crossing them
+const TRIGS = '%$';                               // invisible triggers: crossing them only emits an event
+const SOLIDS = '#=~fip[]Ab';
+const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tY' + TRIGS + GATES;   // every character a level may contain
+
+// Cell characters:  # block   ^ spike   v ceiling spike   s small spike   = moving platform   ~ blinking block
+//   f falling platform   x saw   l laser emitter (beam goes up to the next block)
+//   j jump pad   J ceiling pad   o jump ring   q gravity ring   a dash ring (hold to fly straight)
+//   * coin   c crystal (decoration)   h colour change   E finish
+//   k/n key 1/2, [ ] door 1/2 (solid until its key is taken)   i ice block   p spring block   u cannon
+//   A/b beat blocks (A solid on even beats, b on odd)   @ shield   ! light, > t Y arrows right/up/down (decoration)
+//   % $ triggers: shake / flash event
+// Gates:  1-4 speed   C S B W H K F P N mode   m/M mini/normal   D/d dual/single   G/g gravity up/down
+//         z/Z zoom out/normal   R/r mirror on/off   U/V/w wind up/down/off   ( ) dark on/off   { } chaser on/off
+
+const platOff = t => Math.sin(t * 2.2) * T;       // moving platforms: one tile up and down
+const blinkOn = t => Math.floor(t / 0.5) % 2 === 0;
+const laserOn = (t, i) => Math.floor((t + i * 0.13) / 0.6) % 2 === 0;
+const beatOf = (L, t) => Math.floor(t * BPMS[L.song || 0] / 60);
+
+// A level is drawn as segments of text rows (top row first); they are joined left to right
+// into columns stored bottom-up, which is also the format the editor saves.
+function seg(...rows) {
+  const w = Math.max(...rows.map(r => r.length)), cols = [];
+  for (let x = 0; x < w; x++) {
+    let col = '';
+    for (let j = 0; j < rows.length; j++) col += rows[rows.length - 1 - j][x] || '.';
+    cols.push(col.replace(/\.+$/, ''));
+  }
+  return cols;
+}
+
+function compile(L) {
+  L.rows = Math.max(9, Math.min(18, L.rows || 9, 18), ...L.cols.map(c => c.length));
+  L.rows = Math.min(18, L.rows);
+  L.ceil = FLOOR - L.rows * T;
+  L.gates = {}; L.lasers = {}; L.hues = []; L.coinsTotal = 0; L.endX = 0;
+  L.cols.forEach((col, i) => {
+    for (let j = 0; j < col.length; j++) {
+      const c = col[j];
+      if (GATES.includes(c) || TRIGS.includes(c)) (L.gates[i] = L.gates[i] || []).push(c);
+      else if (c === 'h') L.hues.push(i * T);
+      else if (c === '*') L.coinsTotal++;
+      else if (c === 'E' && !L.endX) L.endX = i * T;
+      else if (c === 'l') {                        // beam runs from the emitter up to the next block (or the ceiling)
+        let k = j + 1; while (k < L.rows && !SOLIDS.includes(col[k] || '.')) k++;
+        (L.lasers[i] = L.lasers[i] || []).push([j, k]);
+      }
+    }
+  });
+  if (!L.endX) L.endX = (L.cols.length + 4) * T;
+  return L;                                        // optional L.texts [{i, j, text}] is kept untouched
+}
+
+const newBody = L => ({ y: FLOOR - SIZE, vy: 0, g: 1, ground: true, rot: 0, boost: 0, dash: false, on: '', wait: 0, stand: 0, fly: false });
+// mods (all optional): mini, flip (start upside down), speed (+N speed steps), mirror (view only), zen (cannot die)
+function newState(L, mods) {
+  mods = mods || {};
+  const sp = mods.speed || 0;
+  const S = { t: 0, x: 0, speed: SPEEDS[Math.max(1, Math.min(4, 2 + sp))], mode: 'cube', mini: false, zoom: 1, mirror: !!mods.mirror,
+    held: false, click: false, dead: false, won: false, b: [newBody(L)], coins: [], used: [], fall: {}, ev: [],
+    mods, sp, keys: [], shield: 0, inv: 0, wind: 0, dark: false, chase: null };
+  if (mods.mini) gate(S, 'm');
+  if (mods.flip) Object.assign(S.b[0], { g: -1, y: L.ceil });
+  S.ev.length = 0;
+  return S;
+}
+const clone = S => ({ ...S, b: S.b.map(b => ({ ...b })), coins: S.coins.slice(), used: S.used.slice(), fall: { ...S.fall }, keys: S.keys.slice(), ev: [] });
+const sizeOf = S => S.mini ? MINI : SIZE;
+
+function isSolid(L, S, i, j) {
+  const c = (L.cols[i] || '')[j];
+  if (c === '#' || c === '=' || c === 'i' || c === 'p') return true;
+  if (c === '~') return blinkOn(S.t);
+  if (c === 'f') { const t0 = S.fall[i * 32 + j]; return t0 === undefined || S.t - t0 <= FALL_DELAY; }
+  if (c === '[' || c === ']') return !S.keys.includes(c === '[' ? 1 : 2);
+  if (c === 'A' || c === 'b') return (beatOf(L, S.t) % 2 === 0) === (c === 'A');
+  return false;
+}
+
+function gate(S, c) {
+  if (c === '%' || c === '$') { S.ev.push(c === '%' ? 'shake' : 'flash'); return; }
+  if (SPEEDS[c]) S.speed = SPEEDS[Math.max(1, Math.min(4, +c + (S.sp || 0)))];
+  else if (c === 'U' || c === 'V' || c === 'w') S.wind = c === 'U' ? -1 : c === 'V' ? 1 : 0;
+  else if (c === '(' || c === ')') S.dark = c === '(';
+  else if (c === '{') { if (S.chase === null) S.chase = S.x - CHASE_GAP; }
+  else if (c === '}') S.chase = null;
+  else if (MODES[c]) { if (S.mode !== MODES[c]) { S.mode = MODES[c]; for (const b of S.b) { b.vy *= 0.5; b.boost = 0; b.dash = false; } } }
+  else if (c === 'm' || c === 'M') {
+    const mini = c === 'm';
+    if (mini !== S.mini) { const d = SIZE - MINI; for (const b of S.b) if (b.g > 0) b.y += mini ? d : -d; S.mini = mini; }
+  }
+  else if (c === 'D') { if (S.b.length < 2) S.b.push({ ...S.b[0], g: -S.b[0].g, vy: 0, ground: false }); }
+  else if (c === 'd') S.b.length = 1;
+  else if (c === 'z' || c === 'Z') S.zoom = c === 'z' ? 0.72 : 1;
+  else if (c === 'R' || c === 'r') S.mirror = (c === 'R') !== !!(S.mods && S.mods.mirror);
+  else if (S.b.length === 1) S.b[0].g = c === 'G' ? -1 : 1;   // gravity gates are ignored while dual
+  S.ev.push('gate');
+}
+
+// y of the next surface the body would rest on when pulled in direction g (1 = down)
+function surf(L, S, b, s, g) {
+  let y = g > 0 ? FLOOR - s : L.ceil;
+  for (let i = Math.floor(S.x / T); i <= Math.floor((S.x + s - 0.01) / T); i++) {
+    for (let j = 0; j < L.rows; j++) {
+      if (!isSolid(L, S, i, j)) continue;
+      const top = FLOOR - (j + 1) * T;
+      if (g > 0 && top >= b.y + s - 1) y = Math.min(y, top - s);
+      if (g < 0 && top + T <= b.y + 1) y = Math.max(y, top + T);
+    }
+  }
+  return y;
+}
+// blink mode: flip gravity and jump straight to the next surface in that direction
+function teleport(L, S, b, s) { b.g = -b.g; b.vy = 0; b.y = surf(L, S, b, s, b.g); }
+
+// ground jump strength: ice holds the jump back for ICE_DELAY, a spring charges while you stand on it
+function groundJump(S, b) {
+  if (b.on === 'i' && (b.wait += DT) < ICE_DELAY) return 0;
+  return (S.mini ? 0.8 : 1) * (b.on === 'p' ? 1 + 0.5 * Math.min(1, b.stand / SPRING_T) : 1);
+}
+
+function stepBody(L, S, b, click) {
+  const s = sizeOf(S), m = S.mode, k = S.mini ? 0.8 : 1;
+  let usedClick = false, jk;
+  if (!S.held || !b.ground) b.wait = 0;
+  b.stand = b.ground && b.on === 'p' ? b.stand + DT : 0;
+  if (b.dash && !S.held) b.dash = false;
+  if (b.fly) b.vy += b.g * CANNON_G * DT;              // cannon: a fixed arc, input is ignored until landing
+  else if (b.dash) b.vy = 0;
+  else if (m === 'cube') {
+    if (b.ground && S.held && (jk = groundJump(S, b))) { b.vy = -b.g * JUMP * jk; usedClick = true; S.ev.push('jump'); }
+    b.vy += b.g * GRAV * DT;
+  } else if (m === 'glider') {
+    let v = b.vy * b.g;
+    if (click) { v = -GLIDE_LIFT * k; usedClick = true; S.ev.push('jump'); }
+    else v = S.held ? v + (GLIDE_V - v) * Math.min(1, 6 * DT) : v + GLIDE_G * DT;
+    b.vy = v * b.g;
+  } else if (m === 'magnet') {                      // press: stick to the other surface, or the nearer one if airborne
+    if (click) {
+      b.g = b.ground ? -b.g : surf(L, S, b, s, 1) - b.y <= b.y - surf(L, S, b, s, -1) ? 1 : -1;
+      usedClick = true; S.ev.push('snap');
+    }
+    b.vy += b.g * MAG_G * DT;
+  } else if (m === 'hopper') {
+    if (b.ground && S.held && (jk = groundJump(S, b))) { b.vy = -b.g * HOP_V * jk; b.boost = HOP_T; usedClick = true; S.ev.push('jump'); }
+    else if (b.boost > 0 && S.held) { b.vy = -b.g * HOP_V * k; b.boost -= DT; }
+    else { b.boost = 0; b.vy += b.g * GRAV * DT; }
+  } else if (m === 'flutter') {
+    if (click) { b.vy = -b.g * FLUT_V * k; usedClick = true; S.ev.push('jump'); }
+    b.vy += b.g * FLUT_G * DT;
+  } else if (m === 'blink') {
+    if (b.ground && click) { teleport(L, S, b, s); usedClick = true; S.ev.push('blink'); }
+    b.vy += b.g * GRAV * DT;
+  } else if (m === 'ball') {
+    if (b.ground && click) { b.g = -b.g; b.vy = b.g * 250; usedClick = true; S.ev.push('jump'); }
+    b.vy += b.g * BALL_G * DT;
+  } else if (m === 'ship') {
+    b.vy = Math.max(-SHIP_MAX, Math.min(SHIP_MAX, b.vy + (S.held ? -1 : 1) * b.g * SHIP_A * DT));
+  } else b.vy = (S.held ? -1 : 1) * b.g * SPEED * S.speed * (S.mini ? 2 : 1);   // wave: straight diagonals
+  if (S.wind && m !== 'wave' && !b.dash && !b.fly) b.vy += S.wind * WIND_A * DT;
+  b.vy = Math.max(-1500, Math.min(1500, b.vy));
+
+  const py = b.y, free = m === 'ship' || m === 'wave';
+  b.y += b.vy * DT; b.ground = false; b.on = '';
+  if (b.y + s >= FLOOR) { b.y = FLOOR - s; if (b.vy > 0) b.vy = 0; if (b.g > 0 || free) b.ground = true; }
+  if (b.y <= L.ceil) { b.y = L.ceil; if (b.vy < 0) b.vy = 0; if (b.g < 0 || free) b.ground = true; }
+
+  for (let i = Math.floor(S.x / T); i <= Math.floor((S.x + s - 0.01) / T); i++) {
+    const col = L.cols[i]; if (!col) continue;
+    const left = i * T;
+    for (let j = 0; j < col.length; j++) {
+      const c = col[j]; if (c === '.') continue;
+      const key = i * 32 + j; let top = FLOOR - (j + 1) * T;
+      if (SOLIDS.includes(c)) {
+        if (!isSolid(L, S, i, j)) continue;
+        if (c === '=') top += platOff(S.t);
+        if (b.y + s <= top || b.y >= top + T) continue;
+        let landed = true;
+        if (m === 'wave') { S.dead = true; landed = false; }
+        else if (b.vy >= 0 && py + s <= top + TOL && (b.g > 0 || free)) { b.y = top - s; b.vy = 0; b.ground = true; b.on = c; }
+        else if (b.vy <= 0 && py >= top + T - TOL && (b.g < 0 || free)) { b.y = top + T; b.vy = 0; b.ground = true; b.on = c; }
+        else { S.dead = true; landed = false; }
+        if (landed && c === 'f' && S.fall[key] === undefined) {      // the whole platform starts to drop
+          for (let a = i; (L.cols[a] || '')[j] === 'f'; a--) if (S.fall[a * 32 + j] === undefined) S.fall[a * 32 + j] = S.t;
+          for (let a = i + 1; (L.cols[a] || '')[j] === 'f'; a++) if (S.fall[a * 32 + j] === undefined) S.fall[a * 32 + j] = S.t;
+          S.ev.push('crack');
+        }
+      } else if (c === '^' || c === 'v') {            // forgiving hitbox: the middle of the spike
+        if (S.x + s > left + 14 && S.x < left + T - 14 &&
+            (c === '^' ? b.y + s > top + 18 && b.y < top + T : b.y < top + 30 && b.y + s > top)) S.dead = true;
+      } else if (c === 's') {
+        if (S.x + s > left + 16 && S.x < left + T - 16 && b.y + s > top + 34 && b.y < top + T) S.dead = true;
+      } else if (c === 'x') {                         // saw: circle against the body's square
+        const cx = left + 24, cy = top + 24;
+        const dx = cx - Math.max(S.x, Math.min(cx, S.x + s)), dy = cy - Math.max(b.y, Math.min(cy, b.y + s));
+        if (dx * dx + dy * dy < 20 * 20) S.dead = true;
+      } else if (b.y + s > top - 8 && b.y < top + T + 8) {
+        if (c === '*') { if (!S.coins.includes(key)) { S.coins.push(key); S.ev.push('coin'); } }
+        else if (c === 'k' || c === 'n' || c === '@') {
+          if (!S.used.includes(key)) {
+            S.used.push(key);
+            if (c === '@') { S.shield = 1; S.ev.push('shield'); }
+            else { const id = c === 'k' ? 1 : 2; if (!S.keys.includes(id)) S.keys.push(id); S.ev.push('key'); }
+          }
+        } else if (c === 'u') {
+          if (!b.fly) {
+            b.fly = true; b.ground = false; b.dash = false; b.boost = 0;
+            b.y = top + (T - s) / 2; b.vy = -b.g * CANNON_V; S.ev.push('cannon');
+          }
+        } else if (c === 'o' || c === 'q' || c === 'a') {
+          if (click && !free && !S.used.includes(key)) {
+            if (c === 'o') b.vy = -b.g * JUMP * k;
+            else if (c === 'q') { b.g = -b.g; b.vy = b.g * 300; }
+            else { b.dash = true; b.vy = 0; }
+            b.boost = 0; usedClick = true; S.used.push(key); S.ev.push('ring');
+          }
+        } else if (c === 'j' ? b.g > 0 && b.y + s > top + T - 16 : c === 'J' && b.g < 0 && b.y < top + 16) {
+          if (m !== 'wave') {
+            b.vy = -b.g * PAD * k; b.boost = 0; b.dash = false;
+            if (!S.used.includes(key)) { S.used.push(key); S.ev.push('pad'); }
+          }
+        }
+      }
+    }
+    const ls = L.lasers[i];
+    if (ls && laserOn(S.t, i) && S.x + s > left + 18 && S.x < left + 30)
+      for (const [j, k2] of ls) if (b.y < FLOOR - (j + 1) * T && b.y + s > FLOOR - k2 * T) S.dead = true;
+  }
+  if (b.fly && b.ground) b.fly = false;
+  if (m === 'cube') b.rot = b.ground || b.dash ? Math.round(b.rot / 90) * 90 : b.rot + 400 * b.g * DT;
+  else if (m === 'ball') b.rot += 520 * b.g * DT;
+  else b.rot = 0;
+  return usedClick;
+}
+
+function step(L, S, held) {
+  if (held && !S.held) S.click = true;     // a press stays "live" until something uses it or it is released
+  if (!held) S.click = false;
+  S.held = held;
+  S.t += DT; S.x += SPEED * S.speed * DT;
+  const s = sizeOf(S);
+  for (let i = Math.floor(S.x / T); i <= Math.floor((S.x + s) / T); i++) {
+    if (L.gates[i] && S.x + s >= i * T + T / 2 && !S.used.includes(-i - 1)) {
+      S.used.push(-i - 1);
+      for (const c of L.gates[i]) gate(S, c);
+    }
+  }
+  const click = S.click, n = S.b.length;
+  let used = false;
+  for (let k = 0; k < n; k++) used = stepBody(L, S, S.b[k], click) || used;
+  if (used) S.click = false;
+  if (S.chase !== null) {                  // the chaser wall never drops more than CHASE_MAX behind
+    S.chase = Math.max(S.chase + CHASE_V * DT, S.x - CHASE_MAX);
+    if (S.chase >= S.x) S.dead = true;
+  }
+  if (S.inv > 0) S.inv -= DT;
+  if (S.dead && (S.inv > 0 || S.mods.zen)) S.dead = false;
+  else if (S.dead && S.shield) { S.dead = false; S.shield = 0; S.inv = INV_T; S.ev.push('shieldbreak'); }
+  if (S.dead) S.ev.push('die');
+  else if (S.x >= L.endX) { S.won = true; S.ev.push('win'); }
+}
+
+// A state as if the player had reached x: every gate before it applied, standing on the floor (or ceiling).
+// Used by the editor to start a test in the middle of a level. Keys and shields picked up before x are not given.
+function stateAt(L, x, mods) {
+  const S = newState(L, mods);
+  for (let i = 0; i < Math.floor(x / T); i++) {
+    S.t += T / (SPEED * S.speed); S.x = i * T;
+    if (L.gates[i]) { S.used.push(-i - 1); for (const c of L.gates[i]) gate(S, c); }
+  }
+  S.x = x; S.ev.length = 0;
+  if (S.chase !== null) S.chase = x - CHASE_GAP;
+  for (const b of S.b) { b.y = b.g > 0 ? FLOOR - sizeOf(S) : L.ceil; b.vy = 0; }
+  return S;
+}
+
+const coinKeys = L => L.cols.flatMap((col, i) => [...col].map((c, j) => c === '*' ? i * 32 + j : -1)).filter(k => k >= 0);
+
+// Depth-first search over "hold / release" choices. Proves a level can be finished and returns the
+// winning inputs (one character per SOLVE_K steps). With allCoins it also has to pick up every coin,
+// with coin (a cell key i * 32 + j) just that one. mods are passed to newState. With start (a state) and toX
+// it only has to survive from that state until x reaches toX.
+const SOLVE_K = 6;
+function solve(L, { maxNodes = 600000, allCoins = false, coin, mods, start, toX = Infinity } = {}) {
+  const seen = new Set(), first = start ? clone(start) : newState(L, mods); first.p = '';
+  const got = N => allCoins ? N.coins.length : coin !== undefined ? +N.coins.includes(coin) : '';
+  const need = coin !== undefined ? [coin] : allCoins ? coinKeys(L) : [];    // a coin left behind ends the branch
+  const stack = [first];
+  let nodes = 0, far = 0;
+  while (stack.length && nodes < maxNodes) {
+    const S = stack.pop();
+    for (const held of [true, false]) {             // "release" is pushed last, so it is tried first
+      const N = clone(S); N.p = S.p + (held ? '1' : '0');
+      for (let k = 0; k < SOLVE_K && !N.dead && !N.won; k++) step(L, N, held);
+      nodes++;
+      if (N.dead || need.some(c => N.x > ((c >> 5) + 2) * T && !N.coins.includes(c))) continue;
+      if (N.x >= toX) return { ok: true, nodes, path: N.p };
+      if (N.won) {
+        if ((!allCoins || N.coins.length === L.coinsTotal) && (coin === undefined || N.coins.includes(coin))) return { ok: true, nodes, path: N.p };
+        continue;
+      }
+      far = Math.max(far, N.x);
+      const key = Math.round(N.x) + '|' + (N.held ? 1 : 0) + (N.click ? 1 : 0) + N.mode + got(N) +
+        N.keys.join('') + (N.shield ? 'S' : '') + (N.inv > 0 ? Math.round(N.inv * 40) : '') +
+        N.b.map(b => '|' + Math.round(b.y / 2) + ',' + Math.round(b.vy / 20) + ',' + b.g + (b.ground ? 'g' : '') + (b.dash ? 'd' : '') + (b.boost > 0 ? Math.round(b.boost * 40) : '') +
+          (b.fly ? 'F' : '') + (b.wait ? Math.round(b.wait * 240) : '') + (b.on === 'p' ? Math.round(Math.min(b.stand, SPRING_T) * 20) : '')).join('');
+      if (seen.has(key)) continue;
+      seen.add(key); stack.push(N);
+    }
+  }
+  return { ok: false, nodes, column: Math.floor(far / T), percent: Math.floor(far / L.endX * 100) };
+}
+
+// ---------- built-in levels ----------
+const E9 = n => '.'.repeat(n);   // an empty row
+const LEVELS = [
+  { id: 'l1', name: 'First Pulse', diff: 1, song: 0, bg: 0, pal: 0, cols: [].concat(
+    seg(E9(40), E9(40), E9(40), E9(40), E9(40), E9(40), E9(40), E9(40),
+        '..........c..^.......^......^^.......h..'),
+    seg(E9(40), E9(40), E9(40), E9(40),
+        '.............*..........................',
+        E9(40), E9(40),
+        '....................###.................',
+        '.....###...j.^^.....###......^.....c....'),
+    seg(E9(40), E9(40), E9(40),
+        '............*...........................',
+        E9(40),
+        '..........o.............................',
+        E9(40),
+        '.......o................................',
+        '.....^^^^^^^^^......###......^^...h.....'),
+    seg('..............v.......vv................',
+        E9(40),
+        '..................*.....................',
+        E9(40), E9(40), E9(40), E9(40), E9(40),
+        '....G...^^^^^^^^^^^^^^^^^^^^^^g.....c...'),
+    seg(E9(48), E9(48), E9(48), E9(48), E9(48), E9(48),
+        '..................................####..........',
+        '..............................########..........',
+        '..3.......^.......^^......############....h...E.')) },
+
+  { id: 'l2', name: 'Sky Circuit', diff: 2, song: 1, bg: 1, pal: 2, cols: [].concat(
+    seg(E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36),
+        '........^......^^.......###.....S...'),
+    seg('..................##.........*........##................',
+        '..................##..................##................',
+        '..................##..................##................',
+        '..................##....................................',
+        E9(56),
+        '............................##..........................',
+        '........##..................##..........................',
+        '........##..................##........##................',
+        '........##......^^^.........##........##......m...h.....'),
+    seg('......########..########..########......',
+        '......########............########......',
+        '......########............########......',
+        '..........................########......',
+        '................########................',
+        '................########................',
+        '......########..########................',
+        '......########..########..########......',
+        '......########..########..########..MB..'),
+    seg('..................vvvvvv...vvvvvvvvvvvv..........',
+        '...............*................................',
+        E9(48), E9(48),
+        '............................########............',
+        E9(48), E9(48), E9(48),
+        '........^^^^^^...............^^^^^......h.g3C...'),
+    seg(E9(48), E9(48), E9(48), E9(48), E9(48),
+        '........................*.......................',
+        E9(48),
+        '......................##..........##............',
+        '......^^......^^^.....##....^^....##..........E.')) },
+
+  { id: 'l3', name: 'Fracture Line', diff: 3, song: 2, bg: 2, pal: 4, cols: [].concat(
+    seg(E9(40), E9(40), E9(40), E9(40),
+        '...................*....................',
+        E9(40), E9(40),
+        '..........====...~~~~...====............',
+        '........^^^^^^^^^^^^^^^^^^^^........W...'),
+    seg('................##..............##..............',
+        '................##..............##..............',
+        '................##..............##..............',
+        '................##..............##..............',
+        '........................##......##..............',
+        '........##..............##......................',
+        '........##........*.....##......................',
+        '........##..............##......................',
+        '........##..............##............h...CD....'),
+    seg('..........v.......vv.......v....................',
+        E9(48), E9(48), E9(48), E9(48), E9(48),
+        '..............*.................................',
+        E9(48),
+        '..........^.......^^.......^......^.....d.......'),
+    seg('......................##........................',
+        '......................##........................',
+        '......................##........................',
+        '......................##........................',
+        '................................##..............',
+        '............##..................##..............',
+        '............##..................##..............',
+        '............##..................##..............',
+        '..S.G.......##..................##......g.C..4..'),
+    seg(E9(52), E9(52), E9(52), E9(52), E9(52), E9(52),
+        '..............................o.....................',
+        E9(52),
+        '........^^.......j...^^^..^^^^^^^^.......^^^..h.E...')) },
+
+  { id: 'l4', name: 'Gear Garden', diff: 3, song: 3, bg: 3, pal: 3, cols: [].concat(
+    seg(E9(40), E9(40), E9(40), E9(40), E9(40),
+        '....................x...................',
+        '.........*..............................',
+        E9(40),
+        '........s.s......x.......ss.....x..h....'),
+    seg(E9(40), E9(40), E9(40), E9(40),
+        '.................*......................',
+        E9(40), E9(40),
+        '.........ffff..ffff..ffff...............',
+        '.......^^^^^^^^^^^^^^^^^^^^......H......'),
+    seg(E9(48), E9(48), E9(48), E9(48),
+        '...............................*................',
+        E9(48),
+        '.......x....x....x........###...................',
+        '..........................###...................',
+        '.......s....s....s........###.......^^^.....C...'),
+    seg(E9(44), E9(44), E9(44), E9(44), E9(44),
+        '..............x.............................',
+        E9(44), E9(44),
+        '......j.....ss....^^....x.....^....x..h.E...')) },
+
+  { id: 'l5', name: 'Tower Climb', diff: 4, song: 4, bg: 4, pal: 1, rows: 15, cols: [].concat(
+    seg(E9(44), E9(44), E9(44), E9(44), E9(44), E9(44), E9(44),
+        '...................*........................',
+        '......................F.....................',
+        '................#########...................',
+        E9(44),
+        '.............j..............................',
+        '........#######.............................',
+        E9(44),
+        '...z.j....^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^'),
+    seg('...........##.........#.........................',
+        '...........##.........#.........................',
+        '...........##.........#.........................',
+        '...........##.........#.........................',
+        '............*.........#.........C...............',
+        '................##....#.......##################',
+        '................##..............................',
+        '......##........##..............................',
+        '......##........##....#.........................',
+        '......##........##..............................',
+        '......##........##..............................',
+        '......##........##..............................',
+        '......##........##..............................',
+        '......##........##..............................',
+        '^^^^^^##^^^^^^^^##^^^^l^^^^^^^^^^^^^^^^^^^^^^^^^'),
+    seg('....................v.......v.....Jvvv..........',
+        E9(48),
+        '........................*.......................',
+        '............q...................................',
+        E9(48),
+        '###########.....................................',
+        E9(48), E9(48), E9(48), E9(48), E9(48), E9(48), E9(48), E9(48),
+        '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^g....'),
+    seg(E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36), E9(36),
+        '..Z.......^^....x.....ss..x....h..E.')) },
+
+  { id: 'l6', name: 'Mirror Storm', diff: 5, song: 5, bg: 5, pal: 5, cols: [].concat(
+    seg(E9(40), E9(40), E9(40), E9(40), E9(40), E9(40),
+        '.........a.....*........................',
+        E9(40),
+        '..........^^^^^^^^^^......R.....K.......'),
+    seg('............*.vvvvv...vvvvvvvvv.................',
+        E9(48),
+        E9(48),
+        E9(48),
+        '......................#########.................',
+        E9(48), E9(48), E9(48),
+        '......^^^^^...........^^^^^^^^^.....r...gC4.....'),
+    seg(E9(56), E9(56), E9(56), E9(56),
+        '...................*....................................',
+        E9(56),
+        '..............................o.........................',
+        E9(56),
+        '........^^.......j...^^^..^^^^^^^^.......x..x.....h.E...')) },
+];
+// hard presets (modifiers the solver proves finishable): speed +1 everywhere except l3, where it is impossible
+LEVELS.forEach(L => { L.hard = L.id === 'l3' ? { flip: true, mirror: true } : { speed: 1, mirror: true }; compile(L); });
+
+// rate(L, opts): difficulty 1..5 from a solver run. Every press of the found path is moved 1 to 4 solver steps
+// (25 ms each) earlier and later; w = how many of those moves still leave a way through the next second.
+// Each press counts 1 / (1 + w), and the sum per second of play gives the rating.
+const RATE_STEPS = [0.2, 0.3, 0.5, 0.9];
+function rateInfo(L, opts = {}) {
+  const r = solve(L, opts); if (!r.ok) return { score: Infinity, rating: 5 };
+  const p = r.path, S = newState(L, opts.mods), at = [];
+  for (let n = 0; n <= p.length; n++) { at.push(clone(S)); for (let k = 0; k < SOLVE_K; k++) step(L, S, p[n] === '1'); }
+  const stuck = (n, held, s) => {                  // from at[n], force `held` for s steps, then look for a way on
+    const N = clone(at[n]); for (let k = 0; k < s * SOLVE_K && !N.dead; k++) step(L, N, held);
+    return N.dead || !solve(L, { start: N, toX: N.x + SPEED, maxNodes: 5000 }).ok;
+  };
+  let tight = 0;
+  for (let n = 1; n < p.length; n++) if (p[n] === '1' && p[n - 1] === '0') {
+    let w = 0;
+    for (let s = 1; s <= 4 && n - s >= 0 && !stuck(n - s, true, s); s++) w++;
+    for (let s = 1; s <= 4 && !stuck(n, false, s); s++) w++;
+    tight += 1 / (1 + w);
+  }
+  const score = tight / (p.length * SOLVE_K * DT);
+  return { score, rating: 1 + RATE_STEPS.filter(v => score >= v).length };
+}
+const rate = (L, opts) => rateInfo(L, opts).rating;
+
+// ---------- level generator ----------
+// Chunks: [difficulty, columns]. Each starts and ends flat on the floor in cube mode, normal gravity,
+// speed and size, and holds one coin (dailyLevel keeps three of them, endlessLevel none).
+const CHUNKS = [
+  [1, seg('..........*.............',
+          '........................',
+          '.....^.......^^.........')],
+  [1, seg('...........*..............',
+          '..........###.............',
+          '....##....###......^......')],
+  [1, seg('.....*..........',
+          '................',
+          '................',
+          '...j.^^^^.......')],
+  [1, seg('........*...........',
+          '....................',
+          '....^..^...^........')],
+  [2, seg('...........*........',
+          '....................',
+          '.......o............',
+          '....^^^^^^..........')],
+  [2, seg('....................................',
+          '..........##..........##............',
+          '..........##..........##............',
+          '....................................',
+          '....................*...............',
+          '....................................',
+          '.................##.................',
+          '.................##.................',
+          '..S..............##..........C......')],
+  [2, seg('............vvvvv...........',
+          '............................',
+          '............................',
+          '............................',
+          '..........*.................',
+          '............................',
+          '............................',
+          '.......................g....',
+          '..B..^^^^^.............C....')],
+  [2, seg('.......x.......*......',
+          '......................',
+          '...s.....s.s....ss....')],
+  [3, seg('...........vvvvvvv..........',
+          '............................',
+          '............................',
+          '............................',
+          '.............*..............',
+          '............................',
+          '............................',
+          '............................',
+          '..W..^^^^^^.......^^^^^.C...')],
+  [3, seg('.............*.........',
+          '.......................',
+          '.......................',
+          '.........#.............',
+          '..H..^^^^#^^^^^...C....')],
+  [3, seg('...........*..........',
+          '......................',
+          '...ffff..ffff.........',
+          '.^^^^^^^^^^^^^^.......')],
+  [3, seg('.........*.................',
+          '...........................',
+          '...........................',
+          '...........................',
+          '..Pj..^^^^^^^^^^^^^^...C...')],
+  [3, seg('................*...........',
+          '..............####..........',
+          '..............####..........',
+          '..............####..........',
+          '..............####..........',
+          '....pppppppp..####..........')],
+  [3, seg('.........[........',
+          '.........[........',
+          '.........[........',
+          '.........[........',
+          '.........[........',
+          '.........[...*....',
+          '...k.....[........',
+          '.........[........',
+          '.........[........')],
+  [4, seg('.........vvvvv.........vvvvv........',
+          '....................................',
+          '....................................',
+          '....................................',
+          '..............*.....................',
+          '....................................',
+          '....................................',
+          '..............................g.....',
+          '..N.^^^^^.........^^^^^.......C.....')],
+  [4, seg('........................vvvvvv..........',
+          '........##############..................',
+          '........................................',
+          '........................................',
+          '........................................',
+          '........................................',
+          '....................*...................',
+          '.................######.................',
+          '..K.......^^^^^^^^^^^^......Cg..........')],
+  [4, seg('..........vvvvvvvvvvvvvv..........',
+          '..................................',
+          '..................................',
+          '..................................',
+          '..............*...................',
+          '..................................',
+          '..................................',
+          '..................................',
+          '..F..^^^^^^^^^^^^^^^^^^^^^^.C.....')],
+  [4, seg('..........vv......v..*.v.........',
+          '.................................',
+          '.................................',
+          '.................................',
+          '.................................',
+          '.................................',
+          '.................................',
+          '.................................',
+          '..G.............^^........g......')],
+  [4, seg('..........*..............',
+          '.........................',
+          '....A..s.b..s.A..s.b.....')],
+  [4, seg('................*.........',
+          '..........................',
+          '..........................',
+          '..U...^^^^..........w.....')],
+
+  [4, seg('.........*..............',
+          '...V..#....#...#.##..w..')],
+  [5, seg('...........*............',
+          '........................',
+          '........................',
+          '........................',
+          '...u.^^^^^^^............')],
+  [5, seg('..........vvvvvvv.......vvvvvvv...........',
+          '..........................................',
+          '..........................................',
+          '..........................................',
+          '...............*..........................',
+          '..........................................',
+          '..........................................',
+          '..........................................',
+          '..mW...........^^^^^^^........^^^^^^.MC...')],
+  [5, seg('...........v......v.......v...v.....',
+          '....................................',
+          '....................................',
+          '....................................',
+          '....................................',
+          '....................................',
+          '..............*.....................',
+          '..............................d.....',
+          '..D.......^.......^^.....^..........')],
+  [5, seg('........................*.........',
+          '..................................',
+          '..................................',
+          '..3..^....##..^^......^^^.....2...')],
+  [5, seg('....x.......x.....*...........',
+          '..............................',
+          '..{1....^^.....^^.2.^......}..')],
+
+];
+
+// small seeded RNG (mulberry32), so generated levels are the same everywhere
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const strHash = s => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+const FLAT = n => Array(n).fill('');
+
+// Joins chunk ids into a level, keeping coins only in the chunks listed in keep; returns where each chunk starts.
+function buildChunks(ids, keep, meta) {
+  let cols = FLAT(8); const at = [];
+  ids.forEach((id, n) => { at.push(cols.length); cols = cols.concat(CHUNKS[id][1].map(c => keep.includes(n) ? c : c.replace(/\*/g, '.'))); });
+  cols = cols.concat(FLAT(6), ['E']);
+  return { L: compile({ ...meta, cols: cols.map(c => c.replace(/\.+$/, '')) }), at };
+}
+// Solves (and checks each kept coin on its own); when stuck, swaps the chunk where the solver got stuck
+// for another of the same (or, after many tries, lower) difficulty.
+function verifyChunks(ids, keep, meta, r, maxNodes = 300000) {
+  for (let tries = 0; tries < ids.length * 3; tries++) {
+    const { L, at } = buildChunks(ids, keep, meta);
+    let res = solve(L, { maxNodes });
+    for (const c of res.ok ? coinKeys(L) : []) if (!solve(L, { maxNodes, coin: c }).ok) { res = { ok: false, column: c >> 5 }; break; }
+    if (res.ok) { L.verified = true; return L; }
+    let n = at.length - 1; while (n > 0 && at[n] > res.column) n--;
+    const d = Math.max(1, CHUNKS[ids[n]][0] - (tries >= ids.length ? 1 : 0)), pool = CHUNKS.map((c, k) => k).filter(k => CHUNKS[k][0] === d && k !== ids[n]);
+    ids[n] = pool[Math.floor(r() * pool.length)];
+  }
+  const L = buildChunks(ids, keep, meta).L; L.verified = false; return L;
+}
+const pickChunk = (r, d) => { const pool = CHUNKS.map((c, k) => k).filter(k => CHUNKS[k][0] === d); return pool[Math.floor(r() * pool.length)]; };
+
+// endlessLevel(seed, count, startDifficulty): count chunks, difficulty rising from startDifficulty to 5, no coins
+function endlessLevel(seed, count = 10, start = 1) {
+  const r = rng(seed), ids = [];
+  for (let n = 0; n < count; n++) ids.push(pickChunk(r, Math.min(5, start + Math.floor(n * (6 - start) / count))));
+  return verifyChunks(ids, [], { id: 'e' + seed, name: 'Endless ' + seed, diff: Math.min(5, start + 1), song: seed % 6, bg: seed % 6, pal: seed % 6 }, r);
+}
+// dailyLevel('YYYY-MM-DD'): about 45 s, difficulty 1 to 4, three coins, the same for everyone on that date
+function dailyLevel(date) {
+  const seed = strHash(date), r = rng(seed), ids = [];
+  for (let n = 0; n < 15; n++) ids.push(pickChunk(r, 1 + Math.floor(n * 4 / 15)));
+  const keep = [1 + Math.floor(r() * 4), 6 + Math.floor(r() * 4), 11 + Math.floor(r() * 4)];
+  return verifyChunks(ids, keep, { id: 'd' + date, name: 'Daily ' + date, diff: 3, song: seed % 6, bg: (seed >> 3) % 6, pal: (seed >> 6) % 6 }, r);
+}
+
+// ---------- extra built-in levels ----------
+// lay(width, items): items are [column, row, text, height = 1]; text is written left to right from (column, row)
+// and repeated on `height` rows going up. Rows count from the floor (0).
+function lay(w, items) {
+  const g = Array.from({ length: 18 }, () => Array(w).fill('.'));
+  for (const [i, j, s, h = 1] of items) for (let y = j; y < j + h; y++) for (let k = 0; k < s.length; k++) g[y][i + k] = s[k];
+  return Array.from({ length: w }, (_, i) => g.map(r => r[i]).join('').replace(/\.+$/, ''));
+}
+const lvl = (id, name, diff, song, bg, pal, w, items, texts) => compile({ id, name, diff, song, bg, pal, cols: lay(w, items), texts });
+
+const EXTRA = {
+  tutorials: [
+    lvl('t_cube', 'Cube Basics', 1, 0, 0, 0, 135, [[14, 0, '^'], [26, 0, '^'], [26, 2, '*'], [38, 0, '^^'], [50, 0, '######'], [53, 1, '###'], [54, 2, '*'],
+      [66, 0, '^'], [72, 0, '^'], [82, 0, 'j'], [84, 0, '^^^^'], [86, 4, '*'], [97, 0, '^^^^^'], [99, 1, 'o'], [115, 0, '^^'], [120, 0, 'h'], [130, 0, 'E']],
+      [{ i: 4, j: 3, text: 'Press to jump' }, { i: 46, j: 4, text: 'Land on blocks' }, { i: 78, j: 5, text: 'Pads launch you' }, { i: 93, j: 4, text: 'Press inside a ring to jump again' }]),
+    lvl('t_ship', 'Ship Basics', 1, 1, 1, 2, 130, [[8, 0, 'S'], [20, 0, '##', 3], [26, 6, '*'], [32, 6, '##', 3], [44, 0, '##', 4], [45, 5, '*'], [56, 5, '##', 4],
+      [70, 0, '##########', 2], [70, 7, '##########', 2], [80, 4, '*'], [100, 0, 'C'], [110, 0, 'h'], [125, 0, 'E']],
+      [{ i: 4, j: 4, text: 'Hold to fly up, release to drop' }, { i: 66, j: 5, text: 'Stay in the middle' }]),
+    lvl('t_ball', 'Ball Basics', 1, 2, 2, 4, 130, [[8, 0, 'B'], [16, 0, '^^^^'], [19, 8, '*'], [28, 8, 'vvvv'], [40, 0, '^^^^'], [52, 8, 'vvvv'], [54, 0, '*'],
+      [74, 0, '^^^^^^'], [77, 8, '*'], [100, 0, 'C'], [100, 1, 'g'], [125, 0, 'E']],
+      [{ i: 4, j: 4, text: 'Press to switch gravity' }]),
+    lvl('t_wave', 'Wave Basics', 1, 3, 3, 3, 130, [[8, 0, 'W'], [18, 0, '^^^^^^'], [21, 3, '*'], [30, 8, 'vvvvvv'], [42, 0, '##', 3], [54, 6, '##', 3], [57, 3, '*'],
+      [76, 0, '^^^^^^^^'], [76, 8, 'vvvvvvvv'], [80, 4, '*'], [100, 0, 'C'], [125, 0, 'E']],
+      [{ i: 4, j: 4, text: 'Hold to go up, release to go down' }, { i: 40, j: 5, text: 'Never touch a block' }]),
+    lvl('t_hopper', 'Hopper Basics', 1, 4, 4, 1, 130, [[8, 0, 'H'], [18, 0, '#'], [30, 0, '#', 2], [31, 3, '*'], [44, 0, '#', 3], [60, 0, '#', 4], [61, 4, '*'],
+      [74, 0, '^^^^'], [90, 0, '#', 3], [91, 0, '^^^^'], [93, 4, '*'], [105, 0, 'C'], [125, 0, 'E']],
+      [{ i: 4, j: 4, text: 'Hold longer to jump higher' }]),
+    lvl('t_blink', 'Blink Basics', 1, 5, 5, 5, 130, [[8, 0, 'K'], [16, 0, '^^^^^^'], [18, 8, '*'], [30, 8, 'vvvvvv'], [33, 0, '*'], [44, 0, '^^^^^^'],
+      [56, 0, '^^^^^^^'], [60, 8, '*'], [100, 0, 'C'], [100, 1, 'g'], [125, 0, 'E']],
+      [{ i: 4, j: 4, text: 'Press to blink to the other side' }]),
+    lvl('t_flutter', 'Flutter Basics', 1, 0, 1, 2, 130, [[8, 0, 'F'], [16, 0, '^^^^^'], [19, 3, '*'], [30, 0, '^^^^^^^'], [36, 4, '*'], [48, 0, '#', 2],
+      [49, 0, '^^^^'], [64, 0, '^^^^^^^^^^'], [70, 5, '*'], [100, 0, 'C'], [125, 0, 'E']],
+      [{ i: 4, j: 4, text: 'Every press is a small hop, even in the air' }]),
+    lvl('t_glider', 'Glider Basics', 1, 1, 2, 4, 130, [[8, 0, 'P'], [14, 0, 'j'], [16, 0, '^^^^^^^^'], [20, 4, '*'], [40, 0, '##', 2], [42, 0, '^^^^^^^^'],
+      [50, 2, '*'], [70, 0, '^^^^^^^^^^^^'], [78, 3, '*'], [100, 0, 'C'], [125, 0, 'E']],
+      [{ i: 4, j: 4, text: 'Hold to glide, release to drop' }, { i: 66, j: 5, text: 'Press again for a little lift' }]),
+    lvl('t_magnet', 'Magnet Basics', 1, 2, 3, 3, 130, [[8, 0, 'N'], [16, 0, '^^^^^^'], [19, 8, '*'], [30, 8, 'vvvvvv'], [33, 0, '*'], [44, 0, '^^^^^^'],
+      [56, 0, '^^^^^^^'], [60, 8, '*'], [100, 0, 'C'], [100, 1, 'g'], [125, 0, 'E']],
+      [{ i: 4, j: 4, text: 'Press to snap to the other side' }]),
+  ],
+  bosses: [
+    // world 1: cube, pads and rings, gravity, ship, ball; chaser races in the slow parts
+    lvl('b1', 'Pulse Warden', 3, 1, 1, 2, 215, [[5, 0, '{'], [10, 0, '^'], [13, 0, 's'], [16, 0, '^^'], [22, 0, 'x'], [26, 0, 'l'], [26, 3, '#'], [30, 0, '^^'],
+      [36, 0, '1'], [40, 0, '^'], [45, 0, '^^'], [49, 0, '!'], [50, 0, '^'], [54, 0, '2'], [58, 2, 'k'], [60, 0, '^'], [66, 0, '[', 9], [64, 0, '%'],
+      [73, 1, 'o'], [76, 2, '############'], [79, 3, '^'], [84, 3, '^'], [81, 5, 'x'], [86, 5, 'x'], [88, 3, '*'],
+      [92, 0, '^^'], [96, 0, '>'], [100, 0, 'pppppp'], [114, 0, 's'], [108, 0, '#', 4], [108, 6, '*'], [118, 0, 'u'], [120, 0, '^^^^^^'], [123, 7, '*'], [132, 0, '1'],
+      [136, 0, 'l'], [136, 2, '#'], [140, 0, '^^'], [146, 0, 'x'], [150, 0, '2'], [152, 0, '$'],
+      [156, 0, 'S'], [160, 0, '##', 3], [164, 6, '##', 3], [168, 0, '##', 3], [172, 6, '##', 3], [176, 0, '##', 4], [180, 5, '##', 4], [184, 0, '##', 3],
+      [188, 0, 'C'], [190, 0, '}'], [194, 0, '^'], [197, 0, 'h'], [206, 0, 'E']]),
+    // world 2: saws, hopper, wave; beat walls, magnet, shield, wind and darkness
+    lvl('b2', 'Gear Tyrant', 4, 3, 3, 3, 205, [[4, 0, '{'], [8, 0, '('], [12, 0, 'x'], [18, 0, 'x'], [24, 0, 's'], [26, 0, 's'], [30, 0, 'l'], [30, 3, '#'],
+      [34, 0, 'H'], [40, 0, '#', 2], [46, 0, '^^^'], [52, 0, '#', 3], [53, 0, '^^^'], [52, 4, '*'], [62, 0, 'C'],
+      [66, 0, '1'], [70, 0, 'A'], [72, 0, 's'], [74, 0, 'b'], [78, 0, 'A'], [80, 0, 's'], [82, 0, 'b'], [86, 0, '2'], [88, 0, ')'], [89, 0, '%'],
+      [92, 0, 'N'], [95, 0, '^^^^^^'], [104, 8, 'vvvvvv'], [108, 0, '*'], [113, 0, '^^^^^^'], [122, 0, 'C'], [122, 1, 'g'],
+      [126, 1, '@'], [130, 0, 'V'], [134, 0, '^'], [138, 0, '#'], [142, 0, '^'], [146, 0, 'w'],
+      [150, 0, 'W'], [156, 4, '##############'], [158, 0, 's'], [164, 0, 's'], [160, 6, 'x'], [165, 7, 'x'], [167, 6, '*'], [176, 0, 'C'],
+      [180, 0, '}'], [186, 0, 'h'], [198, 0, 'E']]),
+    // world 3: gravity, mirror, flutter, speed; ice, key and door, glider, cannon in an up wind
+    lvl('b3', 'Storm Sovereign', 5, 5, 5, 5, 225, [[4, 0, '{'], [6, 0, 'R'], [10, 0, 'iiiiii'], [16, 0, '^^'], [22, 0, '^'], [24, 0, 'j'], [26, 3, 'n'],
+      [40, 0, ']', 9], [38, 0, '%'], [44, 0, 'P'], [46, 0, 'j'], [48, 0, '^^^^^^^^^^^^^^'], [52, 8, 'vvvvvv'], [56, 5, '*'], [66, 0, 'C'],
+      [70, 0, '1'], [74, 0, 'x'], [79, 0, 'l'], [79, 3, '#'], [83, 0, '^^'], [88, 0, 'x'], [92, 0, '2'],
+      [96, 0, 'F'], [99, 0, '^^^^^^^^^^'], [103, 8, 'vvvv'], [112, 0, 'C'],
+      [119, 1, 'o'], [123, 2, '##########'], [126, 3, '^'], [130, 3, '^^'], [128, 5, 'x'], [133, 3, '*'],
+      [140, 0, 'U'], [144, 0, 'u'], [146, 0, '^^^^^^^'], [149, 7, '*'], [158, 0, 'w'], [160, 0, '$'],
+      [162, 0, '3'], [166, 0, '^'], [172, 0, '^^'], [178, 0, 'W'], [182, 0, '##', 4], [182, 6, '##', 3], [188, 2, '##', 4], [194, 0, '##', 3], [194, 5, '##', 4],
+      [200, 0, 'C'], [201, 0, '2'], [204, 0, '}'], [206, 0, 'r'], [208, 0, 'h'], [218, 0, 'E']]),
+  ],
+  bonus: [
+    lvl('x1', 'Frost Vault', 3, 0, 2, 4, 140, [[8, 3, '!'], [10, 0, '>'], [14, 0, 'iiiiiiii'], [22, 0, '^'], [24, 0, 'iiii'], [28, 0, '^^'],
+      [33, 0, 't'], [34, 2, 'k'], [42, 0, '%'], [44, 0, '[', 9], [50, 0, 'pppppppp'], [60, 0, '#', 4], [60, 6, '*'], [58, 5, '!'],
+      [68, 0, 'pppp'], [70, 3, 'n'], [78, 0, '$'], [80, 0, ']', 9], [86, 0, 'iiii'], [90, 0, '^'], [92, 0, 'pppp'], [98, 0, '#', 3], [99, 4, '*'],
+      [112, 4, 'Y'], [118, 1, 'o'], [120, 4, '*'], [126, 0, 'h'], [135, 0, 'E']]),
+    lvl('x2', 'Night Drift', 3, 3, 5, 1, 135, [[6, 0, '('], [10, 0, 'P'], [14, 0, 'j'], [16, 0, '^^^^^^^^^^'], [22, 5, '*'],
+      [30, 0, 'U'], [32, 0, '^^^^^^^^^^^^^^'], [40, 8, 'vv'], [48, 0, 'V'], [50, 0, '^^^^'], [56, 0, 'w'], [60, 0, ')'], [62, 0, '$'],
+      [64, 0, 'C'], [70, 0, 'U'], [76, 0, '#', 3], [77, 3, '*'], [82, 0, '^^^'], [88, 0, 'w'],
+      [92, 0, '('], [94, 0, 'P'], [96, 0, 'j'], [98, 0, '^^^^^^^^^^^^^^^^'], [110, 2, '*'], [116, 0, 'C'], [118, 0, ')'], [130, 0, 'E']]),
+    lvl('x3', 'Echo Engine', 4, 4, 3, 5, 150, [[6, 0, '{'], [12, 0, 'A'], [16, 0, 'b'], [20, 0, 'A'], [24, 0, 'b'],
+      [30, 0, '^^^^^^^^^^^^'], [30, 1, 'AAAbbbAAAbbb'], [46, 1, '@'], [50, 0, '^^^^'], [56, 0, '%'],
+      [60, 0, 'N'], [63, 0, '^^^^^^'], [72, 8, 'vvvvvv'], [76, 0, '*'], [81, 0, '^^^^^^'], [90, 0, 'C'], [90, 1, 'g'],
+      [96, 0, 'u'], [98, 0, '^^^^^^^'], [101, 7, '*'], [110, 0, '1'], [114, 0, 'A'], [118, 0, 'b'], [118, 2, '*'], [122, 0, 's'], [126, 0, '2'],
+      [130, 0, '}'], [136, 0, 'h'], [145, 0, 'E']]),
+  ],
+};
+
+if (typeof module !== 'undefined') module.exports = { LEVELS, solve, compile, newState, step, stateAt, clone, T, EXTRA, lay,
+  CHUNKS, rng, endlessLevel, dailyLevel, BPMS, beatOf, rate, rateInfo, isSolid };

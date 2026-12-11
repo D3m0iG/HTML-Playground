@@ -1,0 +1,89 @@
+// Self-check: a search bot must finish every built-in level.  Run: node tools/test.js [coins]
+const sim = require('../js/sim.js');
+const { LEVELS, EXTRA, solve, compile, newState, step, lay, rate, CHUNKS, endlessLevel, dailyLevel, T } = sim;
+const allCoins = process.argv[2] === 'coins';
+let fail = 0;
+const line = (ok, text) => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${text}`); };
+const coinKeys = L => L.cols.flatMap((col, i) => [...col].map((c, j) => c === '*' ? i * 32 + j : -1)).filter(k => k >= 0);
+
+for (const L of LEVELS) {
+  const t = Date.now(), r = solve(L, { allCoins, maxNodes: allCoins ? 3000000 : 600000 });
+  line(r.ok, `${L.name.padEnd(14)} ${L.cols.length} cols, ${L.coinsTotal} coins, ${r.nodes} nodes, ${Date.now() - t} ms` +
+    (r.ok ? `, rate ${rate(L)}` : `  -> stuck at column ${r.column} (${r.percent}%)`));
+}
+for (const L of LEVELS) {
+  const t = Date.now(), r = solve(L, { mods: L.hard, maxNodes: 1500000 });
+  line(r.ok && !!L.hard, `${L.name.padEnd(14)} hard ${JSON.stringify(L.hard)}, ${r.nodes} nodes, ${Date.now() - t} ms` + (r.ok ? '' : `  -> stuck at column ${r.column}`));
+}
+// new levels: finish, and every coin on its own
+for (const L of [].concat(EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus)) {
+  const t = Date.now(), r = solve(L), coins = r.ok ? coinKeys(L).filter(c => solve(L, { coin: c, maxNodes: 1500000 }).ok).length : 0;
+  line(r.ok && coins === 3 && L.coinsTotal === 3, `${L.id.padEnd(9)} ${L.name.padEnd(16)} ${L.cols.length} cols, coins ${coins}/${L.coinsTotal} reachable, ${r.nodes} nodes, ${Date.now() - t} ms` +
+    (r.ok ? `, rate ${rate(L)}` : `  -> stuck at column ${r.column} (${r.percent}%)`));
+}
+// generator chunks: solvable alone, coin reachable, and they end flat in the normal state
+{
+  const bad = [];
+  CHUNKS.forEach(([, cols], n) => {
+    const L = compile({ cols: [].concat(Array(8).fill(''), cols, Array(6).fill(''), ['E']) }), r = solve(L);
+    if (!r.ok || !solve(L, { coin: coinKeys(L)[0] }).ok) return bad.push(n);
+    const S = newState(L);
+    for (let k = 0; k < r.path.length * 6 && S.x < (8 + cols.length) * T; k++) step(L, S, r.path[Math.floor(k / 6)] === '1');
+    if (S.mode !== 'cube' || S.b.length !== 1 || S.b[0].g !== 1 || S.speed !== 1 || S.mini || S.wind || S.chase !== null || S.dark) bad.push(n);
+  });
+  line(!bad.length && CHUNKS.length >= 20, `chunks    ${CHUNKS.length} chunks solvable, coin reachable, normal state at the end` + (bad.length ? `  -> bad: ${bad}` : ''));
+}
+for (const seed of [1, 2, 3]) {
+  const t = Date.now(), L = endlessLevel(seed, 10, 1), again = endlessLevel(seed, 10, 1);
+  line(L.verified && solve(L).ok && L.cols.join() === again.cols.join(), `endless   seed ${seed}, ${L.cols.length} cols, ${Date.now() - t} ms (two builds)`);
+}
+for (const date of ['2026-12-11', '2027-02-28', '2027-07-04']) {
+  const t = Date.now(), L = dailyLevel(date), ms = Date.now() - t, coins = coinKeys(L).filter(c => solve(L, { coin: c }).ok).length;
+  line(L.verified && solve(L).ok && coins === 3 && dailyLevel(date).cols.join() === L.cols.join() && ms < 1000,
+    `daily     ${date}, ${L.cols.length} cols, coins ${coins}/3 reachable, built in ${ms} ms`);
+}
+
+// mechanics, each on a tiny level (rows are bottom-up columns from lay)
+const run = (L, press, mods, until = L.endX) => {      // press(S) -> held; returns the final state and every event
+  const S = newState(L, mods), ev = [];
+  for (let k = 0; k < 4000 && !S.dead && !S.won && S.x < until; k++) { S.ev.length = 0; step(L, S, press(S)); ev.push(...S.ev); }
+  S.all = ev; return S;
+};
+const col = S => S.x / T, peak = (L, press, mods) => { let h = 0; const S = newState(L, mods); for (let k = 0; k < 600; k++) { step(L, S, press(S)); h = Math.max(h, FLOOR_OF(S)); } return h; };
+const FLOOR_OF = S => 480 - S.b[0].y - 44;
+const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
+{
+  const L = mk(30, [[10, 0, '[', 9]]), K = mk(30, [[5, 0, 'k'], [10, 0, '[', 9]]);
+  line(!solve(L).ok && solve(K).ok, 'mechanic  door blocks the way until its key is taken');
+  const ice = mk(20, [[0, 0, 'iiiiiiiiiiiiiiiiiii']]), stone = mk(20, [[0, 0, '###################']]);
+  const lift = L2 => { const S = newState(L2); S.b[0].y = 480 - 48 - 44; for (let k = 0; k < 24; k++) step(L2, S, false); let n = 0; while (S.b[0].vy >= 0 && n < 200) { step(L2, S, true); n++; } return n; };
+  line(lift(ice) > lift(stone) + 20, `mechanic  ice delays the jump (${lift(stone)} vs ${lift(ice)} steps)`);
+  const spr = mk(30, [[0, 0, 'ppppppppppppppppppppppppppppp']]);
+  const sprH = wait => { const S = newState(spr); S.b[0].y = 480 - 48 - 44; let h = 0; for (let k = 0; k < 400; k++) { step(spr, S, k >= wait); h = Math.max(h, FLOOR_OF(S)); } return h; };
+  line(sprH(150) > sprH(2) + 60, `mechanic  spring jumps higher after standing on it (${sprH(2).toFixed(0)} vs ${sprH(150).toFixed(0)} px)`);
+  const can = run(mk(30, [[4, 0, 'u'], [6, 0, '^^^^^^']]), () => false);
+  line(can.won && can.all.includes('cannon'), 'mechanic  cannon launches over a spike field with no input');
+  const gl = mk(40, [[2, 0, 'P'], [3, 0, 'j']]);
+  line(run(gl, () => true, null, 9 * T).b[0].y < run(gl, () => false, null, 9 * T).b[0].y - 40,
+    'mechanic  glider sinks slower while held');
+  const mgL = mk(20, [[2, 0, 'N']]), mg = run(mgL, S => col(S) > 4 && col(S) < 4.3, null, 12 * T);
+  line(mg.b[0].g === -1 && mg.b[0].y === mgL.ceil && mg.b[0].ground && mg.all.includes('snap'), 'mechanic  magnet snaps to the ceiling and sticks');
+  const wind = mk(30, [[2, 0, 'U']]), calm = mk(30, []);
+  line(peak(wind, S => col(S) > 5) > peak(calm, S => col(S) > 5) + 30, 'mechanic  up wind makes jumps higher');
+  const beat = mk(4, [[0, 0, 'A'], [1, 0, 'b']]), S0 = newState(beat), S1 = { ...S0, t: 60 / sim.BPMS[0] + 0.01 };
+  const solid = (S, i) => sim.isSolid(beat, S, i, 0);
+  line(solid(S0, 0) === true && solid(S0, 1) === false && solid(S1, 0) === false && solid(S1, 1) === true, 'mechanic  beat blocks A and b swap every beat');
+  const spikes = mk(30, [[6, 0, '^^^^']]), shield = mk(30, [[3, 0, '@'], [6, 0, '^^^^']]);
+  const sh = run(shield, () => false);
+  line(run(spikes, () => false).dead && sh.won && sh.all.includes('shield') && sh.all.includes('shieldbreak'), 'mechanic  shield absorbs one hit');
+  const chase = mk(80, [[2, 0, '{'], [3, 0, '1']]), chaseOff = mk(80, [[2, 0, '{'], [3, 0, '1'], [20, 0, '}']]);
+  line(run(chase, () => false).dead && run(chaseOff, () => false).won, 'mechanic  chaser catches a slow player, off gate stops it');
+  line(run(spikes, () => false, { zen: true }).won && run(chase, () => false, { zen: true }).won, 'mechanic  zen mode cannot die');
+  const md = newState(spikes, { speed: 1, mini: true, flip: true, mirror: true });
+  line(md.speed === 1.25 && md.mini && md.b[0].g === -1 && md.mirror && solve(mk(30, [[6, 0, '^']]), { mods: { speed: 1 } }).ok, 'mechanic  modifiers speed, mini, flip, mirror');
+  const fx = run(mk(30, [[4, 0, '%'], [6, 0, '$'], [8, 0, '!'], [9, 2, '>'], [10, 0, 't'], [11, 0, 'Y'], [12, 0, '(']]), () => false);
+  line(fx.won && fx.all.includes('shake') && fx.all.includes('flash') && fx.dark, 'mechanic  triggers emit events, decorations never collide, dark gate');
+  const tx = compile({ cols: ['', 'E'], texts: [{ i: 0, j: 2, text: 'hi' }] });
+  line(tx.texts.length === 1 && rate(LEVELS[0]) === rate(LEVELS[0]), 'mechanic  texts kept by compile, rate is deterministic');
+}
+process.exit(fail ? 1 : 0);

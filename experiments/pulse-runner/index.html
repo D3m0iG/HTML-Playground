@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05020f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<title>Pulse Runner</title>
+<style>
+  :root { --c: #22e6ff; --m: #ff2bd6; --bars: 0px; --panel: #150a3a; --veil: rgba(5, 2, 15, .72); --ink: #05020f; --bg: #05020f; --fg: #fff; --gold: #ffd23e; color-scheme: dark; }
+  body[data-theme="pastel"] { --c: #7fe3ff; --m: #ff9bd0; --panel: #3d3470; --veil: rgba(42, 35, 71, .8); --ink: #1d1740; --bg: #2a2347; --gold: #ffe38a; }
+  body[data-theme="contrast"] { --c: #fff; --m: #ffe600; --panel: #000; --veil: rgba(0, 0, 0, .94); --ink: #000; --bg: #000; --gold: #ffe600; }
+  body[data-theme="contrast"] button { border-width: 3px; box-shadow: none; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; font-family: system-ui, sans-serif; color: #fff; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #stage { position: relative; width: min(100vw, calc((100vh - var(--bars)) * 16 / 9)); aspect-ratio: 16 / 9; container-type: inline-size; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  #ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+        gap: .6em; background: var(--veil); font-size: 1.75cqw; text-align: center; overflow: auto; padding: .6em; box-sizing: border-box; }
+  #ui:empty, #hud:empty { display: none; }
+  #ui > * { animation: in .25s ease-out both; }
+  @keyframes in { from { opacity: 0; transform: translateY(.6em); } }
+  body.calm #ui > * { animation: none; }
+  #hud { position: absolute; top: .6cqw; right: 1cqw; display: flex; gap: .5cqw; font-size: 1.5cqw; }
+  #toast { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); background: var(--panel); border: 2px solid var(--gold); border-radius: .5em;
+           padding: .4em 1em; font-size: 1.7cqw; font-weight: 700; opacity: 0; pointer-events: none; white-space: nowrap; }
+  #toast.show { animation: toast 3s ease-out both; }
+  @keyframes toast { 0% { opacity: 0; } 8%, 80% { opacity: 1; } 100% { opacity: 0; } }
+  h1 { margin: 0; font-size: 3.2em; letter-spacing: .04em; text-shadow: 0 0 .5em var(--m); }
+  h2 { margin: 0; font-size: 1.8em; text-shadow: 0 0 .5em var(--c); }
+  p { margin: 0; opacity: .85; }
+  button, select, input, textarea { font: inherit; color: var(--fg); background: var(--panel); border: 2px solid var(--c); border-radius: .4em; padding: .3em .9em; }
+  button { cursor: pointer; font-weight: 700; box-shadow: 0 0 .6em rgba(34, 230, 255, .35); position: relative; }
+  button:hover:not(:disabled), button:focus-visible { background: var(--c); color: var(--ink); outline: 3px solid var(--fg); outline-offset: 2px; }
+  button.alt { border-color: var(--m); box-shadow: 0 0 .6em rgba(255, 43, 214, .35); }
+  button.alt:hover, button.alt:focus-visible { background: var(--m); }
+  button[aria-pressed="true"] { background: var(--c); color: var(--ink); }
+  button:disabled { cursor: not-allowed; border-color: #555; box-shadow: none; }
+  button:disabled img, button:disabled .tr { opacity: .25; }
+  .lock { position: absolute; inset: auto 0 .2em 0; font-size: .6em; line-height: 1.2; color: var(--gold); }
+  .sw .lock { inset: 105% -1em auto -1em; }
+  .col { display: flex; flex-direction: column; gap: .5em; min-width: 14em; }
+  .row { display: flex; gap: .6em; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .card { border: 2px solid var(--c); border-radius: .5em; padding: .5em .8em; background: var(--panel); min-width: 12em; }
+  .card h3 { margin: 0 0 .1em; }
+  .card small { display: block; opacity: .8; margin-bottom: .4em; }
+  .pick { padding: .25em; line-height: 0; min-width: 4.4em; min-height: 2em; }
+  .pick img { width: 3.8em; height: 3.8em; object-fit: contain; background: #0b0620; }
+  .pick .tr { line-height: 1.6; }
+  .sw { width: 2.2em; height: 2.2em; padding: 0; border-radius: 50%; border-color: #fff; margin-bottom: .8em; }
+  .sw[aria-pressed="true"] { outline: 3px solid #fff; outline-offset: 3px; }
+  .sw:disabled { opacity: .3; }
+  .ach { display: grid; grid-template-columns: 1fr 1fr; gap: .3em 1.5em; text-align: left; }
+  .ach div { opacity: .55; } .ach .got { opacity: 1; color: var(--gold); } .ach small { display: block; color: #fff; opacity: .8; }
+  .set label { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
+  textarea { width: 80%; font-family: monospace; font-size: .7em; word-break: break-all; }
+  .bar { display: none; width: 100%; box-sizing: border-box; gap: 4px; padding: 4px; flex-wrap: wrap; align-items: center; justify-content: center; font-size: 12px; }
+  .bar button, .bar select, .bar input { padding: 3px 7px; border-width: 1px; box-shadow: none; }
+  body.editing { --bars: 190px; }
+  body.editing .bar { display: flex; }
+  pre { text-align: left; font-size: .8em; }
+  .bar .tabs { display: flex; gap: 2px; margin-right: 6px; } .bar .tab { border-color: var(--m); } .bar .sep { opacity: .5; }
+  #ui > h3 { margin: .3em 0 0; }
+  .sm { display: flex; gap: .5em; align-items: center; justify-content: center; font-size: .8em; margin: .3em 0; }
+  small.blk { display: block; font-weight: 400; opacity: .8; font-size: .65em; }
+  .node { min-width: 9em; padding: .5em .8em; line-height: 1.3; } .node b { display: block; } .node .nl { display: block; font-size: .7em; font-weight: 400; }
+  .map { flex-direction: column; flex-wrap: nowrap; gap: 0; } .map .card { display: flex; flex-direction: column; align-items: center; gap: .1em; padding: .3em .8em; } .route { font-size: 1.2em; line-height: 1; transform: rotate(90deg); }
+  .medal { display: inline-block; width: 1.5em; height: 1.5em; line-height: 1.5em; border-radius: 50%; font-size: .75em; font-weight: 900; color: #000; text-align: center; }
+  .m1 { background: #cd7f32; } .m2 { background: #c8ccd6; } .m3 { background: #ffd23e; }
+  .shopi { display: flex; flex-direction: column; align-items: center; gap: .3em; min-width: 8em; } .shopi img { background: #0b0620; border-radius: .3em; }
+  .warn { color: var(--gold); font-weight: 700; border: 2px solid var(--gold); padding: .3em .6em; border-radius: .4em; }
+  progress { width: 12em; height: 1em; accent-color: var(--c); vertical-align: middle; }
+  svg { width: 14em; height: auto; } svg text { fill: var(--fg); font-size: 5px; }
+  #rot { display: none; position: fixed; inset: 0; z-index: 50; background: var(--bg); color: var(--fg); flex-direction: column; align-items: center; justify-content: center; gap: 1em; font-size: 5vw; text-align: center; }
+  #rot svg { width: 4em; } #rot svg * { stroke: var(--c); fill: none; stroke-width: 3; }
+  @media (orientation: portrait) and (pointer: coarse) { #rot { display: flex; } }
+  @media (pointer: coarse) {      /* bigger targets for fingers */
+    #ui { font-size: 2.1cqw; } #hud { font-size: 2.6cqw; }
+    .bar { font-size: 14px; } .bar button, .bar select, .bar input { padding: 7px 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="rot" role="alert"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="6" width="20" height="36" rx="3"/><path d="M12 50 A22 22 0 0 0 52 50 M52 50 l-6 -2 M52 50 l2 -7"/></svg><b>Rotate your phone</b><span>Pulse Runner is played sideways.</span></div>
+<div id="edTop" class="bar"></div>
+<div id="stage">
+  <canvas id="game" width="960" height="540" tabindex="0" aria-label="Pulse Runner game. Press space or tap to jump."></canvas>
+  <div id="hud"></div>
+  <div id="ui"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<div id="edTools" class="bar"></div>
+<script src="js/sim.js"></script>
+<script src="js/meta.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
