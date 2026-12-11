@@ -153,5 +153,5 @@ Legenda: [x] visto a funcionar no Chromium headless · [ ] não testado
   - save estragado à mão (`custom:null`, `mis` incompleto, etc.) já não impede o jogo de arrancar (testado com 3 saves)
   - serviço offline passa a ir buscar os ficheiros ignorando a cache HTTP; cache `pulse-runner-v7`
   - Não corrigido (risco baixo): aviso quando `persist()` falha por falta de espaço; teclas reservadas na importação do save
-- [ ] Não está em `main`: o trabalho está no ramo `claude/pulse-runner-fase4` à espera de autorização para juntar
+- [x] Juntado ao `main` (c180f81) a pedido do Luís; jogo em https://d3m0ig.github.io/HTML-Playground/experiments/pulse-runner/
 - [ ] Não testado: toque em telemóvel real, som ouvido, jogar sem rede, dificuldade agradável à mão, ecrã inteiro, botão de copiar
