@@ -103,7 +103,7 @@ Decisões: sem APK (só HTML). Até 5 agentes autorizados; cada ficheiro só tem
 - [~] Vaga 1, agente A (Opus): mecânicas novas, modificadores, gerador de níveis (infinito e diário), tutoriais, chefes e níveis bónus — `js/sim.js`, `tools/test.js`
 - [~] Vaga 1, agente B (Sonnet): campanha "The Signal", contra-relógio, uma vida, fantasma, loja, missões, XP, medalhas, conquistas, gráfico de mortes, extras do editor, temas, daltónico, teclas e comando, save exportável — `js/game.js`, `index.html`, `sw.js`
 - PONTO DE SITUAÇÃO (2026-12-11, PC desligado a meio): vaga 1 concluída (agentes A e B; `node tools/test.js` = 48 PASS, 0 FAIL). Agente C interrompido a meio da vaga 2: zen, modificadores, modo difícil, infinito, diário e nós bónus já aparecem no código mas NÃO foram verificados; 2 jogadores, peças novas do editor e testes no browser por confirmar. Para retomar: reler `tools/SIM_NOTES.md`, `js/game.js`, `js/screens.js`, `js/meta.js` e terminar a vaga 2, depois vagas 3 e testes finais.
-- [~] Vaga 2, agente C (interrompido): desenhar e ligar as mecânicas novas, modo infinito, desafio diário, zen, modo difícil, 2 jogadores, gatilhos e decoração no editor
+- [x] Vaga 2 (retomada e verificada em 2026-12-11, ver abaixo): desenhar e ligar as mecânicas novas, modo infinito, desafio diário, zen, modo difícil, 2 jogadores, gatilhos e decoração no editor
 ### Auditoria da vaga 2 (2026-12-11, sessão de retoma — só verificação, ainda sem alterações ao código)
 Legenda: [x] visto a funcionar no browser (Chromium headless) · [~] no código mas ainda não verificado · [ ] por fazer
 
@@ -119,8 +119,6 @@ Legenda: [x] visto a funcionar no browser (Chromium headless) · [~] no código 
 - [~] Saves antigos (v1/v2/vaga 1) com a campanha nova — a migração `save.camp.old` existe, por testar com saves semeados
 - [ ] Pequenos ajustes encontrados: avisar no menu MODS que algumas combinações tornam o nível impossível (ex.: mini+espelho no nível 1); números das chaves/portas aparecem invertidos com o espelho; vitória com modificadores em treino conta como "nível terminado"; texto da vitória em modo difícil
 - [ ] Revisão independente (vaga 3), subir versão da cache em `sw.js` se o código mudar, relatório final
-- [ ] Vaga 3, agente D: revisão independente do código
-- [ ] Testes finais no browser feitos por mim
 
 ## Não testado / riscos conhecidos
 - Toque em telemóvel real; instalação como app num telemóvel real
@@ -136,3 +134,15 @@ Legenda: [x] visto a funcionar no browser (Chromium headless) · [~] no código 
 - APK Android (à espera da tua autorização)
 - Afinar dificuldade depois de jogares
 - Ícone da nave feito à mão ou com outro modelo
+
+### Fecho da Fase 4 (2026-12-11, sessão de retoma na nuvem)
+Legenda: [x] visto a funcionar no Chromium headless · [ ] não testado
+
+- [x] Ajustes da auditoria: números das chaves/portas legíveis com o espelho; aviso no menu MODS sobre combinações impossíveis; treino com modificadores já não conta como nível terminado; texto próprio na vitória em modo difícil
+- [x] Infinito: 4 passagens seguidas entre troços sem erros (distância soma, melhor guardado, nível seguinte mais difícil)
+- [x] Editor: paleta por grupos, ferramenta de texto (HTML escapado, desenhado em canvas), peças novas, CHECK com dificuldade 3/5, link partilhado gerado e aberto com o texto
+- [x] Link partilhado com nome/textos maliciosos: rejeitado, sem script executado e sem HTML injetado
+- [x] Save antigo (v2): estrelas, moedas e acesso ao nível 3 mantidos (`save.camp.old`)
+- [x] Temas alto contraste e pastel com modo daltónico em chefes, bónus e tutoriais de planador/íman: perigos com padrão, portas e chaves com número, escuridão com círculo em volta do jogador
+- [x] Cache do serviço offline subida para `pulse-runner-v6`
+- [ ] Não testado: toque em telemóvel real, som ouvido, jogar sem rede, dificuldade agradável à mão, ecrã inteiro, botão de copiar
