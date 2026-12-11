@@ -13,7 +13,7 @@ const GLIDE_V = 90, GLIDE_LIFT = 420, GLIDE_G = 5000;   // glider: held = slow s
 const MAG_G = 9000;                               // magnet: pull toward the surface it sticks to
 const ICE_DELAY = 0.12, SPRING_T = 0.6, CANNON_V = 1300, CANNON_G = 2400, WIND_A = 1500;
 const CHASE_V = SPEED * 0.9, CHASE_GAP = 4 * T, CHASE_MAX = 6 * T, INV_T = 0.5;   // chaser: slower than normal speed, faster than slow
-const BPMS = [128, 138, 150, 132, 144, 160];      // per song, must match SONGS in game.js
+const BPMS = [128, 138, 150, 132, 144, 160, 136, 152];      // per song, must match SONGS in game.js
 const SPEEDS = { 1: 0.8, 2: 1, 3: 1.25, 4: 1.5 };
 const MODES = { C: 'cube', S: 'ship', B: 'ball', W: 'wave', H: 'hopper', K: 'blink', F: 'flutter', P: 'glider', N: 'magnet' };
 const GATES = '1234CSBWHKFmMDdgGzZRrPNUVw(){}';   // full-height gates, triggered by crossing them
@@ -753,10 +753,10 @@ function chunkLevel(meta, ids, keep, chase) {
 }
 const EXTRA = {
   afterglow: [
-    chunkLevel({ id: 'e1', name: 'Afterglow', diff: 4, song: 0, bg: 2, pal: 3 }, [10, 10, 19, 17, 16, 16, 20, 17, 23, 17, 15, 12], [0, 6, 11]),
-    chunkLevel({ id: 'e2', name: 'Ember Maze', diff: 5, song: 3, bg: 3, pal: 1 }, [20, 17, 17, 22, 17, 25, 15, 22, 17, 21, 17, 18], [0, 6, 11]),
-    chunkLevel({ id: 'e3', name: 'Hollow Light', diff: 5, song: 4, bg: 5, pal: 5 }, [14, 22, 14, 21, 24, 16, 21, 25, 19, 22, 24, 19], [0, 6, 11]),
-    chunkLevel({ id: 'b4', name: 'Signal Core', diff: 5, song: 5, bg: 5, pal: 0 }, [17, 23, 23, 14, 21, 25, 21, 14, 25, 23, 23, 19, 25, 23], [0, 7, 13], true),
+    chunkLevel({ id: 'e1', name: 'Afterglow', diff: 4, song: 6, bg: 2, pal: 3 }, [10, 10, 19, 17, 16, 16, 20, 17, 23, 17, 15, 12], [0, 6, 11]),
+    chunkLevel({ id: 'e2', name: 'Ember Maze', diff: 5, song: 7, bg: 3, pal: 1 }, [20, 17, 17, 22, 17, 25, 15, 22, 17, 21, 17, 18], [0, 6, 11]),
+    chunkLevel({ id: 'e3', name: 'Hollow Light', diff: 5, song: 6, bg: 5, pal: 5 }, [14, 22, 14, 21, 24, 16, 21, 25, 19, 22, 24, 19], [0, 6, 11]),
+    chunkLevel({ id: 'b4', name: 'Signal Core', diff: 5, song: 7, bg: 5, pal: 0 }, [17, 23, 23, 14, 21, 25, 21, 14, 25, 23, 23, 19, 25, 23], [0, 7, 13], true),
   ],
   tutorials: [
     lvl('t_cube', 'Cube Basics', 1, 0, 0, 0, 135, [[14, 0, '^'], [26, 0, '^'], [26, 2, '*'], [38, 0, '^^'], [50, 0, '######'], [53, 1, '###'], [54, 2, '*'],

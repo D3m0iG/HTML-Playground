@@ -263,9 +263,11 @@ function showDeaths() {
       <svg viewBox="0 0 100 36" role="img" aria-label="Crashes by level percent; most at ${top * 5} to ${top * 5 + 5} percent">
       ${h.map((n, i) => `<rect x="${i * 5 + 0.5}" y="${30 - 28 * n / mx}" width="4" height="${28 * n / mx}" fill="${i === top ? '#ff2bd6' : '#22e6ff'}"/>`).join('')}
       <text x="0" y="36">0%</text><text x="100" y="36" text-anchor="end">100%</text></svg>
-      <small>${tot} ${tot === 1 ? 'crash' : 'crashes'} &middot; most between ${top * 5}% and ${top * 5 + 5}%</small></div>`;
+      <small>${tot} ${tot === 1 ? 'crash' : 'crashes'} &middot; most between ${top * 5}% and ${top * 5 + 5}%</small>
+      ${tot >= 5 && h[top] >= 3 ? `<button data-a="drill" data-i="${esc(L.id)}:${top}" aria-label="Practise the hardest spot of ${esc(L.name)}">DRILL THIS SPOT</button>` : ''}</div>`;
   });
   ui(`<h2>WHERE I CRASH</h2><p>Each bar is 5% of the level. Taller means more crashes there (normal runs only).</p>
+    <p><small>DRILL THIS SPOT starts a practice loop of the part where you crash most: a few seconds before it, repeating until you press LOOP again.</small></p>
     <div class="row">${cards.join('') || '<p>No crashes recorded yet. Go and fail a little.</p>'}</div><button class="alt" data-a="stats" autofocus>BACK</button>`);
 }
 function showControls() {
@@ -353,6 +355,14 @@ function openChallenge() {
 addEventListener('hashchange', openHash);
 
 const SCREEN_ACTIONS = {
+  drill(arg) {      // practice loop around the bucket where this level is lost most
+    const [id, n] = String(arg).split(':'), L = allLevels().find(l => l.id === id), b = Math.max(0, Math.min(19, Math.floor(+n))); if (!L) return;
+    compile(L); const x0 = Math.max(0, Math.floor(L.endX * b / 20) - 5 * T), x1 = Math.min(L.endX, Math.floor(L.endX * (b + 1) / 20) + 3 * T);
+    const S0 = stateAt(L, x0); startLevel(L, true, 'levels', { start: S0 });
+    G.loop = { a: Object.assign(clone(S0), { steps: 0 }), end: x1, reps: 0 };
+    const lb = document.getElementById('loopBtn'); if (lb) { lb.textContent = 'LOOP 0'; lb.setAttribute('aria-pressed', 'true'); }
+    toast('Looping the part where you crash most. Press LOOP to stop');
+  },
   records: showRecords, chPlay() { if (pendingCh) startLevel(pendingCh.L, false, 'challenge', { ghost: pendingCh.g, ghostSteps: pendingCh.s }); },
   chLink(id) {
     const s = peek(id); if (!levelById(id) || typeof s.ghost !== 'string' || !s.gs) return;

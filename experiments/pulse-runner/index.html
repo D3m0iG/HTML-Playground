@@ -76,7 +76,7 @@
   svg { width: 14em; height: auto; } svg text { fill: var(--fg); font-size: 5px; }
   #rot { display: none; position: fixed; inset: 0; z-index: 50; background: var(--bg); color: var(--fg); flex-direction: column; align-items: center; justify-content: center; gap: 1em; font-size: 5vw; text-align: center; }
   #rot svg { width: 4em; } #rot svg * { stroke: var(--c); fill: none; stroke-width: 3; }
-  @media (orientation: portrait) and (pointer: coarse) { #rot { display: flex; } }
+  @media (orientation: portrait) and (pointer: coarse) { body:not(.port) #rot { display: flex; } }
   @media (pointer: coarse) {      /* bigger targets for fingers */
     #ui { font-size: 2.1cqw; } #hud { font-size: 2.6cqw; }
     .bar { font-size: 14px; } .bar button, .bar select, .bar input { padding: 7px 10px; }

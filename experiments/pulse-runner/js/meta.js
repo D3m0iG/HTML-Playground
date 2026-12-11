@@ -161,6 +161,8 @@ const FRAMES = {
   dots: (c, s) => { c.fillStyle = '#ff9bf0'; for (let k = 0; k < 5; k++) { const p = -s / 2 + s * (k + 0.5) / 5; for (const [x, y] of [[p, -s / 2], [p, s / 2], [-s / 2, p], [s / 2, p]]) { c.beginPath(); c.arc(x, y, Math.max(1.5, s / 18), 0, 7); c.fill(); } } },
   bolt: (c, s) => { c.strokeStyle = '#ffe600'; c.lineWidth = Math.max(1.5, s / 18); c.beginPath(); for (const y of [-s / 2, s / 2]) { c.moveTo(-s / 2, y); for (let k = 1; k <= 6; k++) c.lineTo(-s / 2 + s * k / 6, y + (k % 2 ? -1 : 1) * s * 0.07); } c.stroke(); },
 };
+FRAMES.neon = (c, s) => { c.strokeStyle = '#22e6ff'; c.lineWidth = Math.max(2, s / 14); c.strokeRect(-s / 2 + 1, -s / 2 + 1, s - 2, s - 2); c.strokeStyle = '#ff2bd6'; c.lineWidth = 1; c.strokeRect(-s / 2 + s * 0.1, -s / 2 + s * 0.1, s * 0.8, s * 0.8); };
+FRAMES.stripes = (c, s) => { c.strokeStyle = '#ffe600'; c.lineWidth = Math.max(2, s / 12); c.beginPath(); for (let k = -3; k <= 3; k++) { const o = k * s * 0.18; c.moveTo(-s / 2, o + s * 0.5); c.lineTo(-s / 2 + (s * 0.5 - o), s / 2 + 0); } c.stroke(); c.strokeStyle = '#05020f'; c.lineWidth = Math.max(2, s / 14); c.strokeRect(-s / 2, -s / 2, s, s); };
 const FACES = {
   smile: (c, s) => { c.fillStyle = '#fff'; c.fillRect(-s * 0.24, -s * 0.18, s * 0.13, s * 0.18); c.fillRect(s * 0.11, -s * 0.18, s * 0.13, s * 0.18);
     c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, s / 16); c.beginPath(); c.arc(0, s * 0.04, s * 0.22, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); },
@@ -170,6 +172,12 @@ const FACES = {
   sleepy: (c, s) => { c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, s / 16); for (const d of [-1, 1]) { c.beginPath(); c.arc(d * s * 0.2, -s * 0.06, s * 0.1, 0, Math.PI); c.stroke(); }
     c.fillStyle = '#fff'; c.font = 'bold ' + Math.round(s * 0.3) + 'px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('z', s * 0.28, -s * 0.2); },
 };
+FACES.angry = (c, s) => { c.fillStyle = '#fff'; for (const d of [-1, 1]) c.fillRect(d * s * 0.2 - s * 0.06, -s * 0.12, s * 0.12, s * 0.16); c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, s / 14);
+  for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * s * 0.34, -s * 0.28); c.lineTo(d * s * 0.08, -s * 0.16); c.stroke(); } c.beginPath(); c.arc(0, s * 0.3, s * 0.16, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke(); };
+FACES.stars = (c, s) => { c.fillStyle = '#ffe600'; for (const d of [-1, 1]) { c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? s * 0.05 : s * 0.12, a = k * Math.PI / 5 - Math.PI / 2; c.lineTo(d * s * 0.22 + Math.cos(a) * r, -s * 0.08 + Math.sin(a) * r); } c.closePath(); c.fill(); }
+  c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, s / 16); c.beginPath(); c.arc(0, s * 0.08, s * 0.2, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); };
+FACES.wink = (c, s) => { c.fillStyle = '#fff'; c.fillRect(-s * 0.26, -s * 0.18, s * 0.13, s * 0.18); c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, s / 16); c.beginPath(); c.moveTo(s * 0.1, -s * 0.08); c.lineTo(s * 0.26, -s * 0.08); c.stroke();
+  c.beginPath(); c.arc(0, s * 0.06, s * 0.22, 0.1 * Math.PI, 0.7 * Math.PI); c.stroke(); };
 function crownArt(c, s) {     // the Signal skin: a gold frame and crown over the robot cube
   FRAMES.gold(c, s); c.fillStyle = '#ffd23e'; c.strokeStyle = '#8a6a00'; c.lineWidth = 1; c.beginPath();
   const y = -s / 2, u = s * 0.3;
@@ -185,6 +193,9 @@ const DEATH_FX = {
   confetti: (add, x, y) => { for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, v = 260 * (0.3 + Math.random()); add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, gr: 900, life: 1 + Math.random() * 0.5, max: 1.5, hue: Math.random() * 360, size: 5 + Math.random() * 5 }); } },
 };
 
+DEATH_FX.sparks = (add, x, y) => { for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 420 * (0.4 + Math.random()); add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, gr: 1100, life: 0.4 + Math.random() * 0.4, max: 0.8, hue: 50 + Math.random() * 20, size: 3 }); } };
+DEATH_FX.bubbles = (add, x, y, h) => { for (let i = 0; i < 9; i++) add({ k: 'ring', x: x + (Math.random() - 0.5) * 40, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 90, gr: -40, gw: 16, life: 0.7 + Math.random() * 0.5, max: 1.2, hue: h + i * 12, size: 4 + Math.random() * 6 }); };
+
 // ---------- shop (new cosmetics only; v = the value stored when equipped) ----------
 const SHOP = [
   { id: 'd_shatter', kind: 'death', v: 'shatter', name: 'Shatter', cost: 0 }, { id: 'd_pixels', kind: 'death', v: 'pixels', name: 'Pixel burst', cost: 60 },
@@ -196,6 +207,9 @@ const SHOP = [
   { id: 'x_none', kind: 'face', v: '', name: 'No face', cost: 0 }, { id: 'x_smile', kind: 'face', v: 'smile', name: 'Smile', cost: 40 },
   { id: 'x_visor', kind: 'face', v: 'visor', name: 'Visor', cost: 60 }, { id: 'x_cat', kind: 'face', v: 'cat', name: 'Cat ears', cost: 70 },
   { id: 'x_sleepy', kind: 'face', v: 'sleepy', name: 'Sleepy', cost: 50 },
+  { id: 'f_neon', kind: 'frame', v: 'neon', name: 'Neon double', cost: 90 }, { id: 'f_stripes', kind: 'frame', v: 'stripes', name: 'Hazard stripes', cost: 110 },
+  { id: 'x_angry', kind: 'face', v: 'angry', name: 'Angry', cost: 60 }, { id: 'x_stars', kind: 'face', v: 'stars', name: 'Star eyes', cost: 80 }, { id: 'x_wink', kind: 'face', v: 'wink', name: 'Wink', cost: 60 },
+  { id: 'd_sparks', kind: 'death', v: 'sparks', name: 'Sparks', cost: 90 }, { id: 'd_bubbles', kind: 'death', v: 'bubbles', name: 'Bubbles', cost: 110 },
 ];
 const SHOP_SLOT = { death: 'dfx', frame: 'frm', face: 'fce' };
 
@@ -234,7 +248,7 @@ function cleanSave(w) {
     shards: int(o.shards, 0, 1e7), xp: int(o.xp, 0, 1e8), own: ids(o.own, 40, x => SHOP.some(s => s.id === x)),
     dfx: SHOP.some(s => s.kind === 'death' && s.v === o.dfx) ? o.dfx : 'shatter', frm: SHOP.some(s => s.kind === 'frame' && s.v === o.frm) ? o.frm : '',
     fce: SHOP.some(s => s.kind === 'face' && s.v === o.fce) ? o.fce : '', theme: THEMES[o.theme] ? o.theme : 'neon',
-    cb: bool(o.cb, false), vib: bool(o.vib, false), ghost: bool(o.ghost, true), oneBest: int(o.oneBest, 0, 99999), misTotal: int(o.misTotal, 0, 99999),
+    cb: bool(o.cb, false), vib: bool(o.vib, false), port: bool(o.port, false), ghost: bool(o.ghost, true), oneBest: int(o.oneBest, 0, 99999), misTotal: int(o.misTotal, 0, 99999),
     ach: ids(o.ach, 60), stats: {}, totals: {}, songPick: {}, keys: {}, custom: [], mis: { wk: '', p: {}, done: [] },
     camp: { story: {}, end: o.camp && o.camp.end ? 1 : 0, mig: o.camp && o.camp.mig ? 1 : 0, old: o.camp && Array.isArray(o.camp.old) ? o.camp.old.filter(x => x === 'n3' || x === 'n5') : [] },
     endBest: int(o.endBest, 0, 1e7), duo: int(o.duo, 0, 1e7), daily: { days: {}, last: '', streak: 0, top: 0 },

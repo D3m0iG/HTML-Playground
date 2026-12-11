@@ -149,6 +149,8 @@ const SONGS = [   // original loops: tempo, root note, 4-bar chord steps, 16-ste
   { name: 'Clockwork', bpm: 132, root: 47, prog: [0, -2, 3, -4], arp: [0, 3, 7, 3, 12, 7, 3, 7, 0, 3, 7, 10, 12, 10, 7, 3], lead: [3, 7, 10, 7], wave: 'triangle' },
   { name: 'Ascent', bpm: 144, root: 40, prog: [0, 3, 5, 7], arp: [0, -1, 12, -1, 7, 12, 15, 12, 0, -1, 12, -1, 7, 12, 19, 15], lead: [0, 5, 7, 12], wave: 'square' },
   { name: 'Tempest', bpm: 160, root: 38, prog: [0, 0, -2, -4], arp: [12, 15, 12, 7, 12, 15, 19, 15, 12, 15, 12, 7, 10, 12, 15, 19], lead: [7, 7, 10, 3], wave: 'sawtooth' },
+  { name: 'Afterglow', bpm: 136, root: 42, prog: [0, 5, 3, 7], arp: [0, 7, 12, -1, 10, 7, 12, 15, 0, 7, 12, -1, 8, 12, 15, 12], lead: [12, 8, 7, 3], wave: 'triangle' },
+  { name: 'Signal Core', bpm: 152, root: 39, prog: [0, -2, 3, 5], arp: [12, 12, 7, 15, 12, 7, 19, 15, 12, 12, 8, 15, 12, 8, 20, 15], lead: [7, 10, 12, 8], wave: 'square' },
 ];
 // Each song: 4-bar intro, then a 20-bar loop of main part (8), quiet break (4) and a busier second part (8).
 function musicStep(n, song) {
@@ -940,7 +942,7 @@ function showStats() {
       return `<div class="${got ? 'got' : ''}"><b>${got ? '&#10003;' : '&#9675;'} ${got || !hidden ? name : '???'}</b><small>${got || !hidden ? desc : 'Hidden achievement'}</small></div>`; }).join('')}</div>
     <div class="row"><button data-a="deaths">WHERE I CRASH</button><button data-a="records">RECORDS</button><button class="alt" data-a="menu" autofocus>BACK</button></div>`);
 }
-const SET_LABELS = { setFx: 'fx', setVib: 'vib', setCb: 'cb', setGhost: 'ghost' };
+const SET_LABELS = { setFx: 'fx', setVib: 'vib', setCb: 'cb', setGhost: 'ghost', setPort: 'port' };
 function showSettings() {
   screen = 'menu';
   const th = Object.keys(THEMES).map(k => `<button data-a="theme" data-i="${k}" aria-pressed="${save.theme === k}">${THEMES[k].name}</button>`).join('');
@@ -950,6 +952,7 @@ function showSettings() {
     <label><input type="checkbox" id="setFx" ${save.fx ? '' : 'checked'}> Reduce visual effects</label>
     <label><input type="checkbox" id="setVib" ${save.vib ? 'checked' : ''}> Vibrate when you crash (phones; off while effects are reduced)</label>
     <label><input type="checkbox" id="setCb" ${save.cb ? 'checked' : ''}> Colour-blind mode (hazards get patterns)</label>
+    <label><input type="checkbox" id="setPort" ${save.port ? 'checked' : ''}> Let me play with the phone upright (the picture is small; no "rotate your phone" screen)</label>
     <label><input type="checkbox" id="setGhost" ${save.ghost ? 'checked' : ''}> Show the ghost of your best run</label>
     <div class="row">Theme ${th}</div>
     <label>Your own music <input type="file" id="musicFile" accept="audio/*"></label>
@@ -962,7 +965,7 @@ document.addEventListener('input', e => {
   if (id === 'setMusic') save.music = +e.target.value;
   else if (id === 'setSfx') { save.sfx = +e.target.value; audioInit(); setVolumes(); SFX.coin(); }
   else if (id === 'setFx') { save.fx = !e.target.checked; document.body.classList.toggle('calm', !save.fx); }
-  else if (SET_LABELS[id]) save[SET_LABELS[id]] = e.target.checked;
+  else if (SET_LABELS[id]) { save[SET_LABELS[id]] = e.target.checked; if (id === 'setPort') document.body.classList.toggle('port', save.port); }
   else return;
   setVolumes(); persist();
 });
@@ -1295,7 +1298,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   padPoll();
   if (screen !== 'play' && userSrc) stopUser();
-  if (screen === 'play' && portraitTouch.matches && G.state === 'run') pause(true);      // the "rotate your phone" overlay is up
+  if (screen === 'play' && portraitTouch.matches && !save.port && G.state === 'run') pause(true);      // the "rotate your phone" overlay is up
   if (screen === 'play' && G.opts.mode === 'duo') { updateDuo(dt); drawDuo(); }
   else if (screen === 'play') { updatePlay(dt); drawPlay(); }
   else if (screen === 'editor') drawEditor(now / 1000);
@@ -1304,7 +1307,7 @@ function frame(now) {
 }
 
 document.body.classList.toggle('calm', !save.fx);
-setTheme(save.theme);
+setTheme(save.theme); document.body.classList.toggle('port', !!save.port);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http'))      // offline play once installed
   navigator.serviceWorker.register('sw.js').catch(() => {});
 // Campaign gates added with the bosses: a save that could already open level 3 or 5 under the old rules (previous level finished
