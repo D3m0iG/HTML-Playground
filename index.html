@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10121b"><title>Luís Arcade · HTML Playground</title>
+<style>
+:root{color-scheme:dark;--bg:#10121b;--panel:#1b2030;--muted:#aeb8cb;--accent:#b5a3ff}*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:radial-gradient(ellipse at top right,#30234c 0,transparent 55%),var(--bg);color:#f6f7fc;min-height:100vh}main{max-width:1000px;margin:auto;padding:clamp(20px,5vw,56px)}header{padding:18px 0 32px}.eyebrow{font-size:.75rem;letter-spacing:.18em;color:var(--accent);font-weight:700}h1{font-size:clamp(2.4rem,7vw,4.7rem);line-height:1;margin:14px 0}p{color:var(--muted)}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 24px}input,select{background:var(--panel);color:inherit;border:1px solid #49516a;border-radius:12px;padding:13px;font:inherit;min-width:0}input{flex:1 1 200px}select{flex:0 1 auto}a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}.game{background:var(--panel);border:1px solid #32394d;border-radius:20px;overflow:hidden;padding:18px;display:flex;flex-direction:column;min-width:0}.art{height:120px;display:grid;place-items:center;background:linear-gradient(135deg,#3b2b61,#203a51);border-radius:12px;font-size:3.4rem}.meta{display:flex;justify-content:space-between;gap:8px;font-size:.8rem;color:var(--muted);margin:14px 0 0}.game h2{margin:5px 0 0;font-size:1.35rem}.game p{margin:6px 0 20px;flex:1}.play{display:block;text-align:center;padding:11px;color:#17122a;background:var(--accent);border-radius:10px;font-weight:750;text-decoration:none}.play:hover{background:#d7caff}footer{margin-top:42px;padding-top:18px;border-top:1px solid #32394d;font-size:.9rem;color:var(--muted)}#empty{padding:20px 0}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">HTML PLAYGROUND / PERSONAL COLLECTION</div><h1>Luís Arcade.</h1><p>Pequenos mundos, grandes ideias. Jogos feitos por diversão, prontos a jogar no navegador.</p></header>
+<div class="controls"><input id="search" type="search" placeholder="Pesquisar jogos..." aria-label="Pesquisar jogos"><select id="genre" aria-label="Categoria"><option value="">Todas as categorias</option></select></div>
+<p id="count" aria-live="polite"></p><section id="games" class="grid" aria-label="Jogos disponíveis"></section><p id="empty" hidden>Nenhum jogo encontrado.</p>
+<noscript>Ativa o JavaScript para consultar a biblioteca.</noscript>
+<footer>Feito por diversão · HTML, CSS e JavaScript · <a style="color:inherit" href="https://github.com/D3m0iG/HTML-Playground">GitHub</a></footer>
+</main><script src="games/catalog.js"></script><script>
+"use strict";
+const games=Array.isArray(window.ARCADE_GAMES)?window.ARCADE_GAMES:[];
+const grid=document.getElementById("games"),search=document.getElementById("search"),genre=document.getElementById("genre");
+for(const value of [...new Set(games.map(g=>g.genre))].sort()){const o=document.createElement("option");o.value=value;o.textContent=value;genre.append(o)}
+function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+function render(){const q=search.value.trim().toLocaleLowerCase("pt-PT");const shown=games.filter(g=>(!genre.value||g.genre===genre.value)&&[g.title,g.genre,g.description].join(" ").toLocaleLowerCase("pt-PT").includes(q));grid.replaceChildren();for(const g of shown){const card=el("article","game");const art=el("div","art",g.emoji);art.setAttribute("aria-hidden","true");const meta=el("div","meta");meta.append(el("span","",g.genre),el("span","",g.status==="playable"?"Jogável":"Protótipo"));const a=el("a","play","Jogar →");a.href=g.path;card.append(art,meta,el("h2","",g.title),el("p","",g.description),a);grid.append(card)}document.getElementById("count").textContent=shown.length+" "+(shown.length===1?"jogo":"jogos");document.getElementById("empty").hidden=shown.length>0}
+search.addEventListener("input",render);genre.addEventListener("change",render);render();
+</script></body></html>

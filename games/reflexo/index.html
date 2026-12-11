@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reflexo · Luís Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10121b;color:#f6f7fc;font:16px/1.5 system-ui,sans-serif;min-height:100vh}main{max-width:650px;margin:auto;padding:24px}a{color:#c4b5fd}h1{font-size:2.5rem;margin:20px 0 0}p{color:#bfc7da}.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{flex:1 1 100px;padding:12px;background:#1b2030;border-radius:12px}.stat strong{display:block;font-size:1.5rem}button{font:inherit;cursor:pointer;border:0;border-radius:16px;font-weight:700}button:focus-visible,a:focus-visible{outline:3px solid #c4b5fd;outline-offset:4px}#pad{width:100%;min-height:210px;margin:20px 0 10px;background:#443b68;color:white;font-size:1.4rem;touch-action:manipulation}#pad[data-state=waiting]{background:#922f48}#pad[data-state=ready]{background:#087843}#reset{padding:12px 18px;background:#d2c7ff;color:#17122a}#message{min-height:3em}small{color:#aeb8cb}
+</style></head>
+<body><main><a href="../../index.html">← Arcade</a><h1>⚡ Reflexo</h1><p>Carrega para começar. Espera pelo verde e toca o mais depressa possível. Também podes usar Enter ou Espaço quando o botão tem foco.</p>
+<div class="stats"><div class="stat">Última reação<strong id="last">—</strong></div><div class="stat">Recorde local<strong id="best">—</strong></div><div class="stat">Tentativas válidas<strong id="tries">0</strong></div></div>
+<button id="pad" data-state="idle" type="button">Começar</button><p id="message" aria-live="polite">Pronto para jogar?</p><button id="reset" type="button">Reiniciar sessão</button><p><small>O recorde é guardado neste navegador, se o armazenamento estiver disponível.</small></p></main>
+<script>
+"use strict";
+const pad=document.getElementById("pad"),msg=document.getElementById("message"),last=document.getElementById("last"),bestEl=document.getElementById("best"),triesEl=document.getElementById("tries");let state="idle",timer=null,start=0,tries=0,best=Infinity;
+const key="html-playground.reflexo.best.v1";
+try{const saved=Number(localStorage.getItem(key));if(Number.isFinite(saved)&&saved>0)best=saved}catch(e){}
+function setState(s,label){state=s;pad.dataset.state=s;pad.textContent=label}
+function showBest(){bestEl.textContent=Number.isFinite(best)?best+" ms":"—"}showBest();
+function stop(){if(timer!==null){clearTimeout(timer);timer=null}}
+pad.addEventListener("click",()=>{if(state==="idle"){setState("waiting","Espera…");msg.textContent="Ainda não!";timer=setTimeout(()=>{timer=null;start=performance.now();setState("ready","AGORA!");msg.textContent="Toca agora!"},1200+Math.random()*2800)}else if(state==="waiting"){stop();setState("idle","Tentar novamente");msg.textContent="Demasiado cedo! A tentativa não conta."}else if(state==="ready"){const ms=Math.max(1,Math.round(performance.now()-start));last.textContent=ms+" ms";triesEl.textContent=String(++tries);let record=false;if(ms<best){best=ms;record=true;try{localStorage.setItem(key,String(best))}catch(e){}}showBest();setState("idle","Jogar novamente");msg.textContent=record?"Novo recorde! "+ms+" ms":"Reação: "+ms+" ms"}});
+document.getElementById("reset").addEventListener("click",()=>{stop();tries=0;triesEl.textContent="0";last.textContent="—";setState("idle","Começar");msg.textContent="Sessão reiniciada. O recorde foi mantido."});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&state!=="idle"){stop();setState("idle","Começar");msg.textContent="Tentativa cancelada ao sair do jogo."}});
+</script></body></html>
