@@ -5,7 +5,7 @@
 
 let userAudio = null, userSrc = null;         // the player's own music file (memory only, never persisted or uploaded)
 let padJ = false, padPrev = [];               // gamepad: jump held, previous button states
-let rebinding = null, pendingImport = null, sharedLevel = null;
+let rebinding = null, pendingImport = null, sharedLevel = null, pendingCh = null;
 const portraitTouch = matchMedia('(orientation: portrait) and (pointer: coarse)');
 
 // ---------- small helpers ----------
@@ -308,6 +308,7 @@ document.addEventListener('change', async e => {
 
 // ---------- level links ----------
 function openHash() {
+  if (/^#ch=/.test(location.hash)) return openChallenge();
   const m = /^#lv=(.*)$/.exec(location.hash); if (!m || screen === 'play') return;
   if (ED || document.body.classList.contains('editing')) return toast('Save your level first, then open the link again');
   history.replaceState(null, '', location.pathname + location.search);       // do not reopen it on reload
@@ -319,9 +320,48 @@ function openHash() {
     <p><small>Opened from a link and checked. Nothing is saved unless you open it in the editor and save it.</small></p>
     <div class="row"><button data-a="sharedPlay" autofocus>PLAY</button><button data-a="sharedEdit">OPEN IN EDITOR</button><button class="alt" data-a="menu">NO THANKS</button></div>`);
 }
+// ---------- records and challenge links (a friend's best run as a ghost; nothing is uploaded) ----------
+function showRecords() {
+  screen = 'menu';
+  const rows = baseLevels().filter(L => { const s = peek(L.id); return s.best > 0 || s.tt; }).map(L => {
+    const s = peek(L.id), m = s.tt ? medalOf(L, s.tt) : 0;
+    return `<tr><th scope="row">${esc(L.name)}</th><td>${s.best}%</td><td>${'&#9733;'.repeat(starsOf(L)) || '-'}</td><td>${s.coins.length}/${L.coinsTotal}</td>
+      <td>${s.tt ? fmtTime(s.tt) + (m ? ' ' + MEDAL_NAMES[m] : '') : '-'}</td><td>${s.hb >= 100 ? 'yes' : '-'}</td>
+      <td>${typeof s.ghost === 'string' && s.gs ? `<button data-a="chLink" data-i="${esc(L.id)}" aria-label="Challenge link for ${esc(L.name)}">CHALLENGE</button>` : ''}</td></tr>`;
+  });
+  ui(`<h2>RECORDS</h2>${rows.length ? `<table class="rec"><thead><tr><th>Level</th><th>Best</th><th>Stars</th><th>Coins</th><th>Time trial</th><th>Hard</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+    : '<p>Finish a level and your records appear here.</p>'}
+    <p><small>CHALLENGE makes a link with your best run as a ghost. A friend who opens it races your ghost. Nothing is uploaded: the run is inside the link.</small></p>
+    <div class="row"><button class="alt" data-a="stats" autofocus>BACK</button></div>`);
+}
+const chEncode = o => linkSafe(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));
+function openChallenge() {
+  const code = location.hash.slice(4); history.replaceState(null, '', location.pathname + location.search);
+  if (screen === 'play' || ED || document.body.classList.contains('editing')) return toast('Finish what you are doing, then open the challenge link again');
+  try {
+    if (code.length > 30000 || !/^[A-Za-z0-9_-]*$/.test(code)) throw 0;
+    const o = JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g, '+').replace(/_/g, '/'))))), L = typeof o.l === 'string' && baseLevels().find(x => x.id === o.l);
+    const g = ghostUnpack(o.g);
+    if (!L || !g || !g.length || !Number.isInteger(o.s) || o.s < 1 || o.s > 200000) throw 0;
+    pendingCh = { L, g: o.g, s: o.s };
+  } catch (e) { return toast('That challenge link is not valid'); }
+  screen = 'menu'; G = null; hud('');
+  ui(`<h2>CHALLENGE</h2><p>Race a friend's best run on <b>${esc(pendingCh.L.name)}</b>. Their time: ${(pendingCh.s * DT).toFixed(2)} s.</p>
+    <p><small>Your run is not saved. The ghost is theirs.</small></p>
+    <div class="row"><button data-a="chPlay" autofocus>RACE</button><button class="alt" data-a="menu">NO THANKS</button></div>`);
+}
 addEventListener('hashchange', openHash);
 
 const SCREEN_ACTIONS = {
+  records: showRecords, chPlay() { if (pendingCh) startLevel(pendingCh.L, false, 'challenge', { ghost: pendingCh.g, ghostSteps: pendingCh.s }); },
+  chLink(id) {
+    const s = peek(id); if (!levelById(id) || typeof s.ghost !== 'string' || !s.gs) return;
+    const url = location.href.split('#')[0] + '#ch=' + chEncode({ l: id, g: s.ghost, s: s.gs }), long = url.length > 2000;
+    ui(`<h2>CHALLENGE LINK</h2><p>Send this link: the person who opens it races your best run on ${esc(levelById(id).name)}.</p>
+      <textarea id="code" readonly rows="5" aria-label="Challenge link">${esc(url)}</textarea>
+      <p class="${long ? 'warn' : ''}" role="status">Link length: ${url.length} characters.${long ? ' Long links may be cut by some chat apps.' : ''}</p>
+      <div class="row"><button data-a="copyCode" autofocus>COPY</button><button class="alt" data-a="records">BACK</button></div>`);
+  },
   playHub: showPlayHub, oneInfo: showOneInfo, camp: showCampaign, credits: showCredits, shop: showShop, missions: showMissions, deaths: showDeaths,
   controls: showControls, dataMenu: showData,
   campGo(id) { const n = campNodes().find(m => m.id === id); if (n && campState(n).s !== 'locked') showStory(n); },

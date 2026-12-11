@@ -209,7 +209,7 @@ function startLevel(L, practice, from = 'levels', opts = {}) {
 }
 const pct = () => clamp(Math.floor(G.S.x / G.L.endX * 100), 0, 100);
 // only real runs of saved levels change the save file; zen runs and two-player matches never do
-const counts = () => G.from !== 'editor' && G.from !== 'shared' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
+const counts = () => G.from !== 'editor' && G.from !== 'shared' && G.from !== 'challenge' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
 const MOD_NAMES = { mini: 'MINI', flip: 'FLIP', speed: 'SPEED+1', mirror: 'MIRROR', shield: 'SHIELD' };
 const modded = () => { const m = G.opts.mods || {}; return Object.keys(MOD_NAMES).some(k => m[k]); };      // no stars, medals, ghost
 const ghostable = () => counts() && !G.practice && !G.opts.mode && !modded();      // runs that may become the stored ghost
@@ -220,7 +220,7 @@ function camTarget(g = G) {
 // Per-attempt setup: the input recording for the ghost, and the ghost of the best run, which is replayed by stepping a second state.
 function attemptSetup() {
   G.rec = ghostable() ? [] : null; G.recH = false; G.gh = null;
-  const st = peek(G.L.id), tog = save.ghost && !G.practice && !G.opts.start && !G.opts.bot && !modded() ? ghostUnpack(st.ghost) : null;
+  const st = peek(G.L.id), tog = G.opts.ghost ? ghostUnpack(G.opts.ghost) : save.ghost && !G.practice && !G.opts.start && !G.opts.bot && !modded() ? ghostUnpack(st.ghost) : null;
   if (tog) { G.gh = newState(G.L); G.ghT = tog; G.ghI = 0; }
 }
 
@@ -241,7 +241,7 @@ function burst(x, y, hue, n, speed = 300, size = 6, list = G.parts) {
     list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, max: 0.9, hue, size: size * (0.6 + Math.random()) });
   }
 }
-const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', shared: 'MENU', endless: 'PLAY MENU', daily: 'PLAY MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
+const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', shared: 'MENU', challenge: 'MENU', endless: 'PLAY MENU', daily: 'PLAY MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
 // events every mode shares (also used by two-player matches, with p = that player's view)
 function fxEvent(e, S, p) {
   const b = S.b[0], s = sizeOf(S), at = (h, n, sp) => burst(S.x + s / 2, b.y + s / 2, h, n, sp, 6, p.parts);
@@ -333,6 +333,10 @@ function onEvent(e) {
         }
       }
       checkProgress();
+    }
+    if (G.from === 'challenge') {      // a friend's ghost: compare the time of this attempt
+      const mine = G.steps * DT, theirs = G.opts.ghostSteps * DT;
+      extra = ` &middot; you ${mine.toFixed(2)} s, ghost ${theirs.toFixed(2)} s &middot; ${mine < theirs ? 'you beat the ghost!' : 'the ghost was faster'}`;
     }
     G.state = 'won';
     const r = G.opts.run, more = mode === 'one' && r.i < r.ids.length;
@@ -934,7 +938,7 @@ function showStats() {
     <p>Player level ${lv.lv} (${lv.into} / ${lv.need} XP) &middot; &#9670; ${save.shards} shards &middot; Jumps ${t.jumps} &middot; Crashes ${t.deaths} &middot; Levels finished ${t.wins} &middot; Time played ${Math.floor(t.time / 60)} min &middot; &#9733; ${totalStars()} &middot; &#9679; ${totalCoins()}</p>
     <div class="ach">${ACH.map(([id, name, desc, , hidden]) => { const got = save.ach.includes(id);
       return `<div class="${got ? 'got' : ''}"><b>${got ? '&#10003;' : '&#9675;'} ${got || !hidden ? name : '???'}</b><small>${got || !hidden ? desc : 'Hidden achievement'}</small></div>`; }).join('')}</div>
-    <div class="row"><button data-a="deaths">WHERE I CRASH</button><button class="alt" data-a="menu" autofocus>BACK</button></div>`);
+    <div class="row"><button data-a="deaths">WHERE I CRASH</button><button data-a="records">RECORDS</button><button class="alt" data-a="menu" autofocus>BACK</button></div>`);
 }
 const SET_LABELS = { setFx: 'fx', setVib: 'vib', setCb: 'cb', setGhost: 'ghost' };
 function showSettings() {
@@ -1169,7 +1173,7 @@ const ACTIONS = {
   },
   exit() {
     if (counts()) persist();
-    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, shared: showMenu, endless: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
+    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, shared: showMenu, challenge: showMenu, endless: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
   },
   cpAdd: addCheckpoint,
   loop: toggleLoop,
