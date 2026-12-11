@@ -287,9 +287,10 @@ function onEvent(e) {
     const zen = G.opts.mods && G.opts.mods.zen;
     let extra = '', reward = '', title = G.opts.bot ? 'BOT FINISHED' : G.practice ? 'PRACTICE COMPLETE' : zen ? 'ZEN RUN COMPLETE' : 'LEVEL COMPLETE';
     if (zen) extra = ' &middot; zen mode: nothing was saved';
+    else if (G.opts.hard && !G.opts.bot) extra = ' &middot; hard mode: its own mark, no stars or medals';
     else if (modded() && !G.opts.bot) extra = ' &middot; modifiers on: no stars, medals or ghost';
     if (counts() && (mode === 'daily' || modded())) {
-      save.totals.wins++; track('wins');
+      if (!G.practice) { save.totals.wins++; track('wins'); }
       if (mode === 'daily') { title = 'DAILY COMPLETE'; extra = dailyRec(100, S.coins.length); track('coins', S.coins.length); }
       else if (G.opts.hard && !G.practice) {
         const st = stat(G.L.id), first = (st.hb || 0) < 100; st.hb = 100; title = 'HARD MODE CLEARED';
@@ -524,7 +525,7 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
         ctx.fillStyle = '#0b0524'; ctx.fillRect(-22, -11, tw + 14, 22); ctx.strokeRect(-22, -11, tw + 14, 22);
         ctx.fillStyle = hsl(gh, 75); ctx.fillText(GATE_LABEL[c], -15, 1);
       } else if (c === 'i' || c === 'p' || c === 'A' || c === 'b' || c === '[' || c === ']') {
-        const on = !S || isSolid(L, S, i, j), num = (n, nx, ny) => { ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, nx, ny); };
+        const on = !S || isSolid(L, S, i, j), num = (n, nx, ny) => { ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.save(); ctx.translate(nx, ny); if (flip) ctx.scale(-1, 1); ctx.fillText(n, 0, 0); ctx.restore(); };
         ctx.translate(x, y);
         if (c === 'i') {            // ice: a pale block with a shine
           ctx.fillStyle = hsl(195, 30); ctx.fillRect(0, 0, T, T); glow(TH.line || hsl(195, 80), 8); ctx.strokeRect(1, 1, T - 2, T - 2);
@@ -554,7 +555,7 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
         ctx.globalAlpha = S && S.used.includes(key) ? 0.15 : 1; glow(hsl(kh, 70), 12, 3);
         ctx.beginPath(); ctx.arc(cx - 8, cy, 8, 0, 7); ctx.moveTo(cx, cy); ctx.lineTo(cx + 16, cy);
         for (let k = 0; k < id; k++) { ctx.moveTo(cx + 14 - k * 6, cy); ctx.lineTo(cx + 14 - k * 6, cy + 7); }
-        ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(id, cx - 8, cy + 1);
+        ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.save(); ctx.translate(cx - 8, cy + 1); if (flip) ctx.scale(-1, 1); ctx.fillText(id, 0, 0); ctx.restore();
       } else if (c === '@') {                  // shield pickup: a bubble with a crest
         const cy = y + T / 2;
         ctx.globalAlpha = S && S.used.includes(key) ? 0.15 : 1; glow(hsl(190, 75), 14, 3);

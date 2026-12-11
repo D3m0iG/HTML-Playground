@@ -185,6 +185,7 @@ function showMods(i) {
   ui(`<h2>MODIFIERS</h2><p>${esc(L.name)}</p><div class="col set">${box('mini', 'Mini: a smaller cube')}${box('flip', 'Flip: start upside down')}
     ${box('speed', 'Speed +1: everything one step faster')}${box('mirror', 'Mirror: the screen is flipped')}${box('zen', 'Zen: you cannot crash')}</div>
     <p><small>Runs with mini, flip, speed or mirror do not count for stars, medals or your ghost. Zen runs save nothing at all.</small></p>
+    <p><small>Careful: some mixes can make a level impossible (for example Mini with Mirror on level 1). If so, use Zen or change the mix.</small></p>
     <div class="row"><button data-a="modsGo" data-i="${+i}" autofocus>PLAY</button><button class="alt" data-a="levels">BACK</button></div>`);
 }
 function showOneInfo() {
