@@ -16,7 +16,7 @@ for (const L of LEVELS) {
   line(r.ok && !!L.hard, `${L.name.padEnd(14)} hard ${JSON.stringify(L.hard)}, ${r.nodes} nodes, ${Date.now() - t} ms` + (r.ok ? '' : `  -> stuck at column ${r.column}`));
 }
 // new levels: finish, and every coin on its own
-for (const L of [].concat(EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus)) {
+for (const L of [].concat(EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus, EXTRA.afterglow)) {
   const t = Date.now(), r = solve(L), coins = r.ok ? coinKeys(L).filter(c => solve(L, { coin: c, maxNodes: 1500000 }).ok).length : 0;
   line(r.ok && coins === 3 && L.coinsTotal === 3, `${L.id.padEnd(9)} ${L.name.padEnd(16)} ${L.cols.length} cols, coins ${coins}/${L.coinsTotal} reachable, ${r.nodes} nodes, ${Date.now() - t} ms` +
     (r.ok ? `, rate ${rate(L)}` : `  -> stuck at column ${r.column} (${r.percent}%)`));
@@ -81,6 +81,8 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
   line(run(spikes, () => false, { zen: true }).won && run(chase, () => false, { zen: true }).won, 'mechanic  zen mode cannot die');
   const md = newState(spikes, { speed: 1, mini: true, flip: true, mirror: true });
   line(md.speed === 1.25 && md.mini && md.b[0].g === -1 && md.mirror && solve(mk(30, [[6, 0, '^']]), { mods: { speed: 1 } }).ok, 'mechanic  modifiers speed, mini, flip, mirror');
+  const shs = newState(spikes, { shield: true });
+  line(shs.shield === 1 && LEVELS.slice(0, 3).every(L => solve(L, { mods: { shield: true } }).ok), 'mechanic  start-with-shield modifier, levels 1-3 stay beatable');
   const fx = run(mk(30, [[4, 0, '%'], [6, 0, '$'], [8, 0, '!'], [9, 2, '>'], [10, 0, 't'], [11, 0, 'Y'], [12, 0, '(']]), () => false);
   line(fx.won && fx.all.includes('shake') && fx.all.includes('flash') && fx.dark, 'mechanic  triggers emit events, decorations never collide, dark gate');
   const tx = compile({ cols: ['', 'E'], texts: [{ i: 0, j: 2, text: 'hi' }] });

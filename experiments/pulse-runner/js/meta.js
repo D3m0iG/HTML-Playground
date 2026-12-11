@@ -8,7 +8,7 @@ const extraLevels = () => {
   try {
     if (typeof EXTRA !== 'object' || !EXTRA) return [];
     const ids = new Set(LEVELS.map(L => L.id));
-    return [EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus].flatMap(g => !g ? [] : Array.isArray(g) ? g : Object.values(g))
+    return [EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus, EXTRA.afterglow].flatMap(g => !g ? [] : Array.isArray(g) ? g : Object.values(g))
       .filter(L => L && typeof L.id === 'string' && Array.isArray(L.cols) && !ids.has(L.id));
   } catch (e) { return []; }
 };
@@ -31,7 +31,7 @@ const bonusOpen = id => lvDone(id) || !bonusNeed(id);
 // needs them); bonus nodes ({bonus}) open with all coins of the world's main levels (BONUS_OF).
 // Nodes whose level does not exist (yet) are skipped; a node that required a skipped node inherits that node's own requirement.
 // To add content later: push a node here, e.g. {id:'t1', world:0, kind:'tutorial', levelId:'<id from EXTRA.tutorials>', requires:{}, story:[...]}.
-const CAMP_WORLDS = [{ name: 'Neon City', stars: 0 }, { name: 'The Deep', stars: 3 }, { name: 'Stormfront', stars: 8 }];
+const CAMP_WORLDS = [{ name: 'Neon City', stars: 0 }, { name: 'The Deep', stars: 3 }, { name: 'Stormfront', stars: 8 }, { name: 'Afterglow', stars: 0, note: 'After the credits: harder levels' }];
 const CAMP_NODES = [
   { id: 'tc', world: 0, kind: 'tutorial', levelId: 't_cube', requires: { with: 'n1' }, story: ['Before the run: how a runner moves. Optional, but it helps.'] },
   { id: 'n1', world: 0, kind: 'level', levelId: 'l1', requires: {},
@@ -62,12 +62,17 @@ const CAMP_NODES = [
   { id: 'tg', world: 2, kind: 'tutorial', levelId: 't_glider', requires: { with: 'b3' }, story: ['The last climb ends in open air. Learn to glide.'] },
   { id: 'b3', world: 2, kind: 'boss', levelId: 'b3', requires: { prev: 'n6' },
     story: ['The storm has a voice, and it is the signal itself.', 'Show it the runner it was waiting for.'] },
+  // postgame world: `post` nodes never count as story levels (credits, the crown and the one life run stay as before)
+  { id: 'p1', world: 3, kind: 'level', post: true, levelId: 'e1', requires: { prev: 'b3' }, story: ['The storm is gone, but the grid is still glowing.', 'Something is left running, and it is harder than before.'] },
+  { id: 'p2', world: 3, kind: 'level', post: true, levelId: 'e2', requires: { prev: 'p1' }, story: ['Embers drift through a maze of old circuits.', 'Take it slowly. Or do not.'] },
+  { id: 'p3', world: 3, kind: 'level', post: true, levelId: 'e3', requires: { prev: 'p2' }, story: ['A hollow light fills the last corridor.', 'Whatever follows you here keeps pace.'] },
+  { id: 'pb', world: 3, kind: 'boss', post: true, levelId: 'b4', requires: { prev: 'p3' }, story: ['The core of the signal wakes. It chases the last runner.', 'No hints now.'] },
   { id: 'x3', world: 2, kind: 'bonus', levelId: 'x3', requires: { bonus: 1 }, story: ['Every coin of Stormfront found. An echo of the whole journey is waiting.'] },
 ];
 const CAMP_END = ['The storm falls silent.', 'The signal was never calling for help. It was an invitation: the grid wanted a runner worth following, and now it has one.'];
 const CAMP_KIND = { level: '', tutorial: 'Tutorial', boss: 'Boss', bonus: 'Bonus' };
 const campNodes = () => { const ids = new Set(baseLevels().map(L => L.id)); return CAMP_NODES.filter(n => ids.has(n.levelId)); };
-const campMain = () => campNodes().filter(n => n.kind === 'level');      // the six story levels (one life run, the crown)
+const campMain = () => campNodes().filter(n => n.kind === 'level' && !n.post);      // the six story levels (one life run, the crown)
 // Finishing the last story level (Mirror Storm) still finishes the campaign, as before the bosses existed: nothing earned is lost.
 const campDone = () => { const l = campMain(); return l.length > 0 && lvDone(l[l.length - 1].levelId); };
 // -> {s: 'done'|'open'|'locked', why: text}. Finished levels always show as done, and a story level or boss is open if any later one
@@ -75,7 +80,7 @@ const campDone = () => { const l = campMain(); return l.length > 0 && lvDone(l[l
 // story levels that were open before the bosses were added.
 function campState(n, list = campNodes()) {
   if (lvDone(n.levelId)) return { s: 'done' };
-  const r = n.requires || {}, why = [], main = m => m.kind === 'level' || m.kind === 'boss';
+  const r = n.requires || {}, why = [], main = m => (m.kind === 'level' || m.kind === 'boss') && !m.post;
   if (r.with) { const m = list.find(x => x.id === r.with); return !m || campState(m, list).s !== 'locked' ? { s: 'open' } : { s: 'locked', why: 'Opens with ' + levelById(m.levelId).name }; }
   if (r.bonus) { const w = bonusNeed(n.levelId); return w ? { s: 'locked', why: w } : { s: 'open' }; }
   if ((save.camp.old || []).includes(n.id)) return { s: 'open' };

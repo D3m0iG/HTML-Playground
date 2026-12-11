@@ -204,13 +204,13 @@ function startLevel(L, practice, from = 'levels', opts = {}) {
   attemptSetup();
   screen = 'play'; held = false; document.body.classList.remove('editing'); ui('');
   hud('<button data-a="pause" aria-label="Pause">II</button>' +
-    (practice ? `<button data-a="cpAdd" title="Checkpoint (${esc(keyName(save.keys.cp))})" aria-label="Add checkpoint">&#9670;+</button><button data-a="cpDel" title="Remove checkpoint (X)" aria-label="Remove checkpoint">&#9670;&minus;</button>` : ''));
+    (practice ? `<button data-a="cpAdd" title="Checkpoint (${esc(keyName(save.keys.cp))})" aria-label="Add checkpoint">&#9670;+</button><button data-a="cpDel" title="Remove checkpoint (X)" aria-label="Remove checkpoint">&#9670;&minus;</button><button data-a="loop" id="loopBtn" title="Repeat the part between your last checkpoint and here" aria-label="Loop this section">LOOP</button>` : ''));
   cv.focus();
 }
 const pct = () => clamp(Math.floor(G.S.x / G.L.endX * 100), 0, 100);
 // only real runs of saved levels change the save file; zen runs and two-player matches never do
 const counts = () => G.from !== 'editor' && G.from !== 'shared' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
-const MOD_NAMES = { mini: 'MINI', flip: 'FLIP', speed: 'SPEED+1', mirror: 'MIRROR' };
+const MOD_NAMES = { mini: 'MINI', flip: 'FLIP', speed: 'SPEED+1', mirror: 'MIRROR', shield: 'SHIELD' };
 const modded = () => { const m = G.opts.mods || {}; return Object.keys(MOD_NAMES).some(k => m[k]); };      // no stars, medals, ghost
 const ghostable = () => counts() && !G.practice && !G.opts.mode && !modded();      // runs that may become the stored ghost
 function camTarget(g = G) {
@@ -226,7 +226,7 @@ function attemptSetup() {
 
 function respawn() {
   G.attempts++;
-  const cp = G.practice && G.cps.length ? G.cps[G.cps.length - 1] : null;
+  const cp = G.loop ? G.loop.a : G.practice && G.cps.length ? G.cps[G.cps.length - 1] : null;
   G.S = cp ? clone(cp) : G.opts.start ? clone(G.opts.start) : newState(G.L, G.opts.mods);
   G.steps = cp ? cp.steps : 0;
   G.state = 'run'; G.acc = 0; G.cpT = 0; G.trail = [[], []]; G.fade = 0.6;
@@ -348,6 +348,22 @@ function addCheckpoint() {
   const c = clone(G.S); c.steps = G.steps;
   G.cps.push(c); if (G.cps.length > 60) G.cps.shift(); G.cpT = 0;
 }
+// Section loop (practice): repeat the stretch between the last checkpoint (or the start) and where you pressed LOOP.
+function loopBack(g) {
+  g.loop.reps++; g.S = clone(g.loop.a); g.steps = g.loop.a.steps || 0; g.trail = [[], []]; g.fade = 0.4; g.parts = [];
+  g.lastN = Math.floor(g.S.t * songOf(g.L).bpm / 15);
+  if (g.S.chase !== null) g.S.chase = Math.min(g.S.chase, g.S.x - CHASE_GAP);
+  const b = document.getElementById('loopBtn'); if (b) b.textContent = 'LOOP ' + g.loop.reps;
+}
+function toggleLoop() {
+  if (!G || !G.practice || G.state !== 'run') return;
+  if (G.loop) { G.loop = null; const b = document.getElementById('loopBtn'); if (b) { b.textContent = 'LOOP'; b.setAttribute('aria-pressed', 'false'); } return toast('Loop off'); }
+  const a = G.cps.length ? clone(G.cps[G.cps.length - 1]) : Object.assign(newState(G.L, G.opts.mods), { steps: 0 });
+  if (G.S.x < a.x + 3 * T) return toast('Play a little further first, then press LOOP');
+  G.loop = { a, end: G.S.x, reps: 0 };
+  const b = document.getElementById('loopBtn'); if (b) { b.textContent = 'LOOP 0'; b.setAttribute('aria-pressed', 'true'); }
+  toast('Looping this section. Press LOOP again to stop');
+}
 function pause(on) {
   if (!G || (G.state !== 'run' && G.state !== 'paused')) return;
   G.state = on ? 'paused' : 'run'; held = false;
@@ -385,6 +401,7 @@ function updatePlay(dt) {
     step(g.L, S, inp);
     g.steps++;
     for (const e of S.ev) onEvent(e);
+    if (g.loop && g.state === 'run' && g.S.x >= g.loop.end) loopBack(g);
   }
   if (g.state !== 'run') return;
   const S = g.S, s = sizeOf(S), song = songOf(g.L), n = Math.floor(S.t * song.bpm / 15);
@@ -401,7 +418,7 @@ function updatePlay(dt) {
         g.parts.push({ x: S.x, y: b.y + Math.random() * s, vx: -160, vy: (Math.random() - 0.5) * 120, life: 0.5, max: 0.5, hue: save.hue + Math.random() * 60, size: 5 });
     }
   }
-  if (g.practice) {      // automatic checkpoints, only at safe moments
+  if (g.practice && !g.loop) {      // automatic checkpoints, only at safe moments (not while a section loops)
     g.cpT += dt;
     if (g.cpT > 1.5 && (S.mode === 'ship' || S.mode === 'wave' || S.b.every(b => b.ground))) addCheckpoint();
   }
@@ -1155,6 +1172,7 @@ const ACTIONS = {
     ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, shared: showMenu, endless: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
   },
   cpAdd: addCheckpoint,
+  loop: toggleLoop,
   cpDel() { if (G && G.practice) G.cps.pop(); },
   closeDialog() { ui(''); },
   tool(c) { ED.tool = c; if (c !== 'sel') ED.sel = null; editorBars(); if (c === 'txt') edMsg('Click a cell to place a text, or click a text (yellow box) to edit or delete it.'); },

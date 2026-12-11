@@ -77,7 +77,7 @@ function newState(L, mods) {
   const sp = mods.speed || 0;
   const S = { t: 0, x: 0, speed: SPEEDS[Math.max(1, Math.min(4, 2 + sp))], mode: 'cube', mini: false, zoom: 1, mirror: !!mods.mirror,
     held: false, click: false, dead: false, won: false, b: [newBody(L)], coins: [], used: [], fall: {}, ev: [],
-    mods, sp, keys: [], shield: 0, inv: 0, wind: 0, dark: false, chase: null };
+    mods, sp, keys: [], shield: mods.shield ? 1 : 0, inv: 0, wind: 0, dark: false, chase: null };
   if (mods.mini) gate(S, 'm');
   if (mods.flip) Object.assign(S.b[0], { g: -1, y: L.ceil });
   S.ev.length = 0;
@@ -743,7 +743,21 @@ function lay(w, items) {
 }
 const lvl = (id, name, diff, song, bg, pal, w, items, texts) => compile({ id, name, diff, song, bg, pal, cols: lay(w, items), texts });
 
+// "Afterglow", the postgame world: verified chunk lists found offline with tools/gen_world4.js (nothing is solved while loading).
+// chase = the boss: a chaser wall on from column 4 to 9 columns before the end.
+function chunkLevel(meta, ids, keep, chase) {
+  const L = buildChunks(ids.slice(), keep, meta).L;
+  if (!chase) return L;
+  const cols = L.cols.slice(); cols[4] = '{'; cols[cols.length - 9] = '}';
+  return compile({ ...meta, cols });
+}
 const EXTRA = {
+  afterglow: [
+    chunkLevel({ id: 'e1', name: 'Afterglow', diff: 4, song: 0, bg: 2, pal: 3 }, [10, 10, 19, 17, 16, 16, 20, 17, 23, 17, 15, 12], [0, 6, 11]),
+    chunkLevel({ id: 'e2', name: 'Ember Maze', diff: 5, song: 3, bg: 3, pal: 1 }, [20, 17, 17, 22, 17, 25, 15, 22, 17, 21, 17, 18], [0, 6, 11]),
+    chunkLevel({ id: 'e3', name: 'Hollow Light', diff: 5, song: 4, bg: 5, pal: 5 }, [14, 22, 14, 21, 24, 16, 21, 25, 19, 22, 24, 19], [0, 6, 11]),
+    chunkLevel({ id: 'b4', name: 'Signal Core', diff: 5, song: 5, bg: 5, pal: 0 }, [17, 23, 23, 14, 21, 25, 21, 14, 25, 23, 23, 19, 25, 23], [0, 7, 13], true),
+  ],
   tutorials: [
     lvl('t_cube', 'Cube Basics', 1, 0, 0, 0, 135, [[14, 0, '^'], [26, 0, '^'], [26, 2, '*'], [38, 0, '^^'], [50, 0, '######'], [53, 1, '###'], [54, 2, '*'],
       [66, 0, '^'], [72, 0, '^'], [82, 0, 'j'], [84, 0, '^^^^'], [86, 4, '*'], [97, 0, '^^^^^'], [99, 1, 'o'], [115, 0, '^^'], [120, 0, 'h'], [130, 0, 'E']],
@@ -818,4 +832,4 @@ const EXTRA = {
 };
 
 if (typeof module !== 'undefined') module.exports = { LEVELS, solve, compile, newState, step, stateAt, clone, T, EXTRA, lay,
-  CHUNKS, rng, endlessLevel, dailyLevel, BPMS, beatOf, rate, rateInfo, isSolid };
+  CHUNKS, rng, endlessLevel, dailyLevel, BPMS, beatOf, rate, rateInfo, isSolid, verifyChunks, buildChunks, pickChunk };

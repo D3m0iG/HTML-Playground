@@ -183,8 +183,8 @@ function showMods(i) {
   screen = 'menu'; const L = allLevels()[+i]; if (!L) return showLevels();
   const box = (k, label) => `<label><input type="checkbox" id="mod_${k}" ${modPick[k] ? 'checked' : ''}> ${label}</label>`;
   ui(`<h2>MODIFIERS</h2><p>${esc(L.name)}</p><div class="col set">${box('mini', 'Mini: a smaller cube')}${box('flip', 'Flip: start upside down')}
-    ${box('speed', 'Speed +1: everything one step faster')}${box('mirror', 'Mirror: the screen is flipped')}${box('zen', 'Zen: you cannot crash')}</div>
-    <p><small>Runs with mini, flip, speed or mirror do not count for stars, medals or your ghost. Zen runs save nothing at all.</small></p>
+    ${box('shield', 'Shield: start with a shield that absorbs one crash (an easier run)')}${box('speed', 'Speed +1: everything one step faster')}${box('mirror', 'Mirror: the screen is flipped')}${box('zen', 'Zen: you cannot crash')}</div>
+    <p><small>Runs with mini, flip, shield, speed or mirror do not count for stars, medals or your ghost. Zen runs save nothing at all.</small></p>
     <p><small>Careful: some mixes can make a level impossible (for example Mini with Mirror on level 1). If so, use Zen or change the mix.</small></p>
     <div class="row"><button data-a="modsGo" data-i="${+i}" autofocus>PLAY</button><button class="alt" data-a="levels">BACK</button></div>`);
 }
@@ -207,7 +207,7 @@ function showCampaign() {
   ui(`<h2>THE SIGNAL</h2><p>&#9733; ${totalStars()} stars &middot; follow the pulse through three worlds</p>
     <div class="row map">${CAMP_WORLDS.map((w, wi) => {
       const ns = list.filter(n => n.world === wi); if (!ns.length) return '';
-      return `<div class="card"><h3>${esc(w.name)}</h3><small>${w.stars ? (totalStars() >= w.stars ? '&#9733; ' + w.stars + ' needed: reached' : '&#9733; ' + w.stars + ' needed') : 'Where it starts'}</small>
+      return `<div class="card"><h3>${esc(w.name)}</h3><small>${w.note ? esc(w.note) : w.stars ? (totalStars() >= w.stars ? '&#9733; ' + w.stars + ' needed: reached' : '&#9733; ' + w.stars + ' needed') : 'Where it starts'}</small>
         <div class="row">${ns.map(nodeBtn).join('<span aria-hidden="true">&rarr;</span>')}</div></div>`;
     }).join('<span class="route" aria-hidden="true">&rarr;</span>')}</div>
     <div class="row">${campDone() ? '<button data-a="credits">CREDITS</button>' : ''}<button class="alt" data-a="playHub" ${firstOpen ? '' : 'autofocus'}>BACK</button></div>`);
@@ -329,7 +329,7 @@ const SCREEN_ACTIONS = {
   campHard(id) { const n = campNodes().find(m => m.id === id), L = n && levelById(n.levelId); if (L && L.hard && lvDone(L.id)) startLevel(L, false, 'camp', { node: n.id, mods: L.hard, hard: true }); },
   campNext() {      // the next node; optional ones that are still locked are skipped, and the last boss leads to the credits
     const list = campNodes(), i = list.findIndex(n => n.id === G.opts.node), cur = list[i];
-    if (cur && cur.kind === 'boss' && !list.slice(i + 1).some(n => n.kind === 'boss')) return showCredits();
+    if (cur && cur.kind === 'boss' && !list.slice(i + 1).some(n => n.kind === 'boss' && !n.post)) return showCredits();
     const nx = list.slice(i + 1).find(n => (n.kind !== 'tutorial' && n.kind !== 'bonus') || campState(n, list).s !== 'locked');
     if (!nx) return showCredits();
     const s = campState(nx); if (s.s === 'locked') { toast(s.why); return showCampaign(); }
@@ -347,7 +347,7 @@ const SCREEN_ACTIONS = {
   modsMenu: showMods,
   modsGo(i) {
     const L = allLevels()[+i]; if (!L) return;
-    modPick = {}; for (const k of ['mini', 'flip', 'speed', 'mirror', 'zen']) { const el = document.getElementById('mod_' + k); if (el && el.checked) modPick[k] = k === 'speed' ? 1 : true; }
+    modPick = {}; for (const k of ['mini', 'flip', 'speed', 'shield', 'mirror', 'zen']) { const el = document.getElementById('mod_' + k); if (el && el.checked) modPick[k] = k === 'speed' ? 1 : true; }
     startLevel(L, false, 'levels', Object.keys(modPick).length ? { mods: { ...modPick } } : {});
   },
   hard(i) { const L = allLevels()[+i]; if (L && L.hard && lvDone(L.id)) startLevel(L, false, 'levels', { mods: L.hard, hard: true }); },
