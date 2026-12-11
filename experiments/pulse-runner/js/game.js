@@ -18,6 +18,10 @@ const save = Object.assign({ char: 0, hue: 186, trail: 1, music: 0.5, sfx: 0.6,
   (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { return {}; } })());
 save.totals = Object.assign({ jumps: 0, deaths: 0, time: 0, wins: 0, close: 0 }, save.totals);
 save.keys = Object.assign({ jump: ' ', pause: 'escape', restart: 'r', cp: 'z' }, save.keys);
+for (const k of ['stats', 'mis', 'camp', 'daily', 'totals', 'keys']) if (!save[k] || typeof save[k] !== 'object' || Array.isArray(save[k])) save[k] = {};      // a damaged save must not stop the game from starting
+if (!Array.isArray(save.custom)) save.custom = [];
+save.custom = save.custom.filter(c => c && typeof c === 'object' && Array.isArray(c.cols));
+for (const id of Object.keys(save.stats)) if (!save.stats[id] || typeof save.stats[id] !== 'object') delete save.stats[id]; else if (!Array.isArray(save.stats[id].coins)) save.stats[id].coins = [];
 save.camp = Object.assign({ story: {}, end: 0 }, save.camp);
 save.daily = Object.assign({ days: {}, last: '', streak: 0, top: 0 }, save.daily);
 if (!THEMES[save.theme]) save.theme = 'neon';
@@ -998,7 +1002,7 @@ function edRead() {
 }
 document.addEventListener('change', e => { if (ED && e.target.closest('#edTop')) { edRead(); editorBars(); } });
 function setCell(L, i, j, c) {
-  if (i < 0 || j < 0 || j >= L.rows || i > 2000) return;
+  if (i < 0 || j < 0 || j >= L.rows || i >= 2000) return;
   while (L.cols.length <= i) L.cols.push('');
   const col = L.cols[i].padEnd(j + 1, '.');
   L.cols[i] = (col.slice(0, j) + c + col.slice(j + 1)).replace(/\.+$/, '');
@@ -1014,6 +1018,7 @@ function edSwap(from, to) {
 }
 // text tool: one text per cell; empty text deletes it. Max 30 texts of 60 characters (cleanLevel enforces the same on import).
 function edText(i, j) {
+  if (i > 2000 || i < 0) return edMsg('Texts must be inside the first 2000 columns.');
   const k = (ED.L.texts || []).findIndex(o => o.i === i && o.j === j), cur = k >= 0 ? ED.L.texts[k].text : '';
   if (k < 0 && (ED.L.texts || []).length >= 30) return edMsg('A level can hold 30 texts at most.');
   ED.txt = { i, j };
@@ -1051,6 +1056,7 @@ function edPointer(e, down) {
     edMsg(`Columns ${ED.sel[0]} to ${ED.sel[1]} selected. Press COPY, then PASTE, then click where it should go.`);
   } else if (ED.tool === 'paste') {
     if (!down || i < 0) return;
+    if (i + ED.clip.length > 2000) return edMsg('A level can have 2000 columns at most; the copy does not fit there.');
     edSnap(); while (ED.L.cols.length < i) ED.L.cols.push('');
     ED.clip.forEach((c, k) => ED.L.cols[i + k] = c);
     compile(ED.L); edMsg('Pasted ' + ED.clip.length + ' columns at column ' + i + '.');

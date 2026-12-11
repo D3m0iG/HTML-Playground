@@ -243,10 +243,10 @@ function cleanSave(w) {
   const t = o.totals && typeof o.totals === 'object' ? o.totals : {};
   for (const k of ['jumps', 'deaths', 'time', 'wins', 'close']) out.totals[k] = num(t[k], 0, 1e9);
   const st = o.stats && typeof o.stats === 'object' && !Array.isArray(o.stats) ? o.stats : {};
-  for (const id of Object.keys(st).slice(0, 120)) {
+  for (const id of Object.keys(st).slice(0, 300)) {
     if (!/^[a-z][a-z0-9_]{0,23}$/i.test(id) || !st[id] || typeof st[id] !== 'object') continue;
     const s = st[id], r = { best: int(s.best, 0, 100), pbest: int(s.pbest, 0, 100), coins: [] };
-    if (Array.isArray(s.coins)) r.coins = [...new Set(s.coins.map(v => int(v, 0, 70000, -1)).filter(v => v >= 0))].slice(0, 12);
+    if (Array.isArray(s.coins)) r.coins = [...new Set(s.coins.map(v => int(v, 0, 70000, -1)).filter(v => v >= 0))].slice(0, 40);
     if (s.flawless) r.flawless = true;
     if (+s.tt > 0) r.tt = num(s.tt, 0.1, 36000); if (s.medal) r.medal = int(s.medal, 0, 3);
     if (s.hb) r.hb = int(s.hb, 0, 100);
@@ -266,9 +266,9 @@ function cleanSave(w) {
   }
   if (Array.isArray(o.custom)) {
     const seen = new Set();
-    for (const c of o.custom.slice(0, 50)) {
+    for (const c of o.custom.slice(0, 200)) {
       if (!c || typeof c.id !== 'string' || !/^c\d{1,16}$/.test(c.id) || seen.has(c.id)) continue;
-      seen.add(c.id); out.custom.push(cleanLevel(c, c.id, true));
+      seen.add(c.id); try { out.custom.push(cleanLevel(c, c.id, true)); } catch (e) { /* one bad level must not lose the whole backup */ }
     }
   }
   return out;

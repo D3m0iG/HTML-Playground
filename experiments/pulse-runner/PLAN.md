@@ -144,5 +144,14 @@ Legenda: [x] visto a funcionar no Chromium headless · [ ] não testado
 - [x] Link partilhado com nome/textos maliciosos: rejeitado, sem script executado e sem HTML injetado
 - [x] Save antigo (v2): estrelas, moedas e acesso ao nível 3 mantidos (`save.camp.old`)
 - [x] Temas alto contraste e pastel com modo daltónico em chefes, bónus e tutoriais de planador/íman: perigos com padrão, portas e chaves com número, escuridão com círculo em volta do jogador
-- [x] Cache do serviço offline subida para `pulse-runner-v6`
+- [x] Revisão independente (agente Sonnet, só leitura): 8 achados, todos confirmados a ler o código e corrigidos:
+  - limites do editor (2000 colunas, textos até à coluna 2000) alinhados com a importação; um nível mau já não faz falhar a importação de todo o save
+  - sequência do desafio diário certa quando se acaba depois da meia-noite (testado, fim de mês incluído)
+  - abrir um link partilhado com o editor aberto já não apaga o trabalho
+  - link partilhado grande: estimativa de dificuldade com limite menor, para não bloquear o separador
+  - importar save: aviso se o armazenamento estiver cheio; limites de níveis (200), moedas e estatísticas aumentados
+  - save estragado à mão (`custom:null`, `mis` incompleto, etc.) já não impede o jogo de arrancar (testado com 3 saves)
+  - serviço offline passa a ir buscar os ficheiros ignorando a cache HTTP; cache `pulse-runner-v7`
+  - Não corrigido (risco baixo): aviso quando `persist()` falha por falta de espaço; teclas reservadas na importação do save
+- [ ] Não está em `main`: o trabalho está no ramo `claude/pulse-runner-fase4` à espera de autorização para juntar
 - [ ] Não testado: toque em telemóvel real, som ouvido, jogar sem rede, dificuldade agradável à mão, ecrã inteiro, botão de copiar

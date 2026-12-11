@@ -141,7 +141,7 @@ const streakNow = () => [dayStr(), dayStr(-1)].includes(save.daily.last) ? save.
 function dailyRec(p, coins) {
   const D = save.daily, d = G.opts.date, r = D.days[d] || (D.days[d] = { b: 0, c: 0 });
   r.b = Math.max(r.b, p); r.c = Math.max(r.c, coins);
-  if (p >= 100 && D.last !== d) { D.streak = D.last === dayStr(-1) ? D.streak + 1 : 1; D.last = d; D.top = Math.max(D.top, D.streak); }
+  if (p >= 100 && D.last !== d) { const pv = new Date(d + 'T12:00:00'); pv.setDate(pv.getDate() - 1); const prev = pv.getFullYear() + '-' + String(pv.getMonth() + 1).padStart(2, '0') + '-' + String(pv.getDate()).padStart(2, '0'); D.streak = D.last === prev ? D.streak + 1 : 1; D.last = d; D.top = Math.max(D.top, D.streak); }
   const ks = Object.keys(D.days).sort(); while (ks.length > 60) delete D.days[ks.shift()];
   return ` &middot; best today ${r.b}%, ${r.c} / 3 coins &middot; streak ${streakNow()} ${streakNow() === 1 ? 'day' : 'days'}`;
 }
@@ -309,10 +309,11 @@ document.addEventListener('change', async e => {
 // ---------- level links ----------
 function openHash() {
   const m = /^#lv=(.*)$/.exec(location.hash); if (!m || screen === 'play') return;
+  if (ED || document.body.classList.contains('editing')) return toast('Save your level first, then open the link again');
   history.replaceState(null, '', location.pathname + location.search);       // do not reopen it on reload
   try { sharedLevel = unpackLevel(m[1]); } catch (e) { return toast('That shared level link is not valid'); }
   const L = sharedLevel; screen = 'menu'; G = null; ED = null; hud(''); document.body.classList.remove('editing');
-  const ri = rateInfo(compile(L), { maxNodes: 300000 });      // once, when the link is opened
+  const ri = rateInfo(compile(L), { maxNodes: L.cols.length > 400 ? 20000 : 300000 });      // once, when the link is opened
   ui(`<h2>SHARED LEVEL</h2><p>&ldquo;${esc(L.name)}&rdquo; &middot; ${L.cols.length} columns &middot; music ${esc(SONGS[L.song].name)}</p>
     <p>${ri.score === Infinity ? 'The test bot could not finish this level: it may be impossible.' : 'Difficulty ' + ri.rating + '/5 (estimated by the test bot)'}</p>
     <p><small>Opened from a link and checked. Nothing is saved unless you open it in the editor and save it.</small></p>
@@ -366,7 +367,7 @@ const SCREEN_ACTIONS = {
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'pulse-runner', v: 3, save: saveData() })], { type: 'application/json' }));
     a.download = 'pulse-runner-save.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   },
-  impGo() { if (!pendingImport) return; localStorage.setItem(SAVE_KEY, JSON.stringify(pendingImport)); pendingImport = null; location.reload(); },
+  impGo() { if (!pendingImport) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(pendingImport)); } catch (e) { return toast('Could not save: the browser storage is full'); } pendingImport = null; location.reload(); },
   sharedPlay() { if (sharedLevel) startLevel(sharedLevel, false, 'shared'); },
   sharedEdit() { if (sharedLevel) { openEditor(sharedLevel); edMsg('Opened from a link. Press SAVE to keep it.'); } },
   // editor extras
