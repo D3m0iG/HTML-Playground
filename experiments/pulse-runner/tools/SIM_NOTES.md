@@ -110,3 +110,15 @@ endlessLevel dailyLevel lay lvl EXTRA`. No clash with game.js as of 2026-12-11.
 - `&` second portal exit (taken when S.held at the moment of entering O), `|` ramp zone (S.zs 0..1 builds 1.2 s, fades 0.8 s, x1.5 speed),
   `` ` `` timed key (S.kt, opens door 1), `ç` pulse coin (counts only while blinkOn), gates `þ` pogo / `ð` hook (b.hk is a straight pull to a node).
 - Near misses: spikes within NEAR px of the hitbox push their key in S.gz once (never kills). `seedLevel(text, diff)` builds a verified random level.
+
+## Phase 10 additions
+- `ø` wall-jump block: side hit clamps S.x; a click sets vy = -JUMP*1.05, otherwise slide at SLIDE_V. No landing on a wall cell that has another above it.
+- `?` is now solid (it was missing from isSolid). Meeting `?`/`ø` from the ground without holding kills (no softlock). A column fully right of S.x+s is skipped.
+- `µ` mirror: compile() stops a vertical beam at it and stores a horizontal beam in L.hb[col] = [[row, srcCol]] (max 40 columns), drawn and tested per column.
+- `æ` water: b.wet from the overlapped cells; replaces mode physics (except ship, wave, drift) with swim acceleration SWIM_A, |vy| <= SWIM_MAX.
+- `ŝ` shadow: a second body with b.sh whose vy is set to reach the mirror image of body 0; it collides normally. `ł` elastic: S.teth, a spring
+  above ELAS_L on airborne bodies, death above ELAS_SNAP. `ß` boss phase: S.ph++ and a 'phase' event.
+- `œ` orbit (cube only, single body): b.orb {cx, cy, R, a, left}; while held S.x and y follow the circle clockwise at running speed; on release vy = cos(a)*JUMP*1.3.
+  Each node is single use (S.used).
+- `¤` box: side hit starts S.pb {j, x}; the box stays in front of a body at its height, drops when unsupported, fills the first `^`/`s` it meets (S.used, S.bxn) and kills when pinned against a solid.
+- L.bpm overrides the song tempo in beatOf. Solver key adds teth, pb row, bxn, shadow flag and orbit angle.

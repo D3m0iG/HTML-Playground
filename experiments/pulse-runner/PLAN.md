@@ -205,3 +205,20 @@ os novos y/e), órbita circular (os postos `8` do modo Rope cobrem o balanço).
   Editor: a rota do bot aparece a tracejado depois de CHECK. Níveis `y14` Forks & Ramps, `y15` Pogo & Hook.
 - Não feito: boss com fases, elástico entre dois cubos, caixas empurráveis, espelhos de laser, modo mergulho, blocos ao ritmo da música,
   torneio de fantasmas, desbloqueios por feitos, moeda de dois estados (substituída pela moeda pulsante).
+
+## Fase 10 — tudo o que faltava + modo tutorial (feito)
+- Motor: bloco de salto de parede `ø` (escorregas pelo lado, cada toque dá um impulso), espelho de laser `µ` (o raio vira para a direita
+  até ao próximo bloco), água `æ` (segurar nada para cima, largar afunda devagar), sombra `ŝ` (cópia invertida que também tem de sobreviver),
+  elástico `ł` (dois corpos em dual puxam-se; longe demais parte), fase de boss `ß` (o olho do boss muda de cor; o último `ß` = boss vencido),
+  órbita `œ` (cubo: carregar no ar perto do ponto e segurar para dar a volta; largar atira-te; cada ponto só serve uma vez),
+  caixa `¤` (empurras ao bater nela; enche o primeiro pico que encontra; contra uma parede esmaga-te).
+- Níveis de música seguem o tempo do ficheiro (`tempoOf`, `L.bpm`) e ganham blocos de batida A/b a esse tempo.
+- Níveis Pulse Lab `y16` Wall Kick, `y17` Deep Blue, `y18` Shadow Pair, `y19` Core Warden (boss em 3 fases). Todos com 3 moedas verificadas pelo bot.
+- Objetivos por nível (`levelGoal`, `stats.gl`, +10 shards): STYLE n (só alvos que o bot atinge, testado) ou todas as moedas numa corrida.
+- Desbloqueios por feitos: 2 cores de brilho e o rasto Comet ligados a conquistas novas (Showboat, Goal Getter, Warden Down);
+  conquistas Lab Graduate, Ghost Champion, Fully Trained.
+- Corrida de fantasmas (PLAY → GHOST RACE): até 4 links de desafio + o teu melhor, todos ao mesmo tempo, com classificação.
+- Modo tutorial (menu → TUTORIAL MODE): 66 lições, uma por mecânica, em 6 grupos; PLAY / WATCH (o bot mostra) / NEXT LESSON; progresso em `save.tut`.
+- Correção: a parede de escalar `?` nunca tinha sido sólida (fase 8). Agora é; chegar a pé a uma parede sem carregar faz cair (não fica preso).
+- Simplificado: "co-op com dependência" = elástico entre os dois corpos do modo dual (não liga dois jogadores do modo DUO);
+  a órbita dá uma volta no máximo; a batida dos níveis de música segue o tempo mas não está alinhada à fase exata da canção.
