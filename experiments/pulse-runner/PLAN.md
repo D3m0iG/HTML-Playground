@@ -183,3 +183,9 @@ Novo no motor (`js/sim.js`, testado pelo bot em `tools/test.js`, 72+ testes):
 Não feito / simplificado (dito com honestidade ao utilizador): sombra-espelho, co-op com dependência entre jogadores,
 rotas ramificadas a sério (High Road só tem a estrada alta obrigatória), "mute rhythm" (já existem blocos de batida A/b e
 os novos y/e), órbita circular (os postos `8` do modo Rope cobrem o balanço).
+
+## Fase 7 — mais ideias de jogabilidade (feito)
+- Interruptor `0` + barreira `9` + ponte `:`; orbe de velocidade `,` (1,5 s a 1,35x); tapetes rolantes `+` `-`; bola patrulha `;`;
+  laser rotativo `_`; modos Bounce (`<`, salta sozinho, carregar no ar faz cair) e Drift (`/`, nave com inércia).
+- Níveis `y7`..`y10` no Pulse Lab (o bot acaba todos com as 3 moedas). Mapa de mortes com silhueta do nível; o editor salta para o ponto onde o bot encalha.
+- Não feito: salto de parede, moeda fantasma, missões por nível, desafio semanal com regra, GIF do replay, blocos ao ritmo do ficheiro de música.

@@ -96,3 +96,7 @@ endlessLevel dailyLevel lay lvl EXTRA`. No clash with game.js as of 2026-12-11.
 - `S.dt` is `DT` or `DT/2` while `S.slow > 0` (time crystal); everything physical in `stepBody` uses it, so slow motion changes
   reaction time, not geometry. `S.port` carries a pending portal jump applied at the end of `step`.
 - Rope: `b.rope = {ax, ay, len, up}`; while held, `y` follows the circle around the anchor kinematically and `vy` is its derivative.
+
+## Phase 7 additions
+- Cells `0` switch (toggles S.sw), `9` barrier (solid while !sw), `:` bridge (solid while sw), `,` speed orb (S.bst, x1.35 for 1.5 s),
+  `+`/`-` belts (push S.x while a body stands on them), `;` patrol ball, `_` rotating laser (L.rots), gates `<` bounce, `/` drift.
