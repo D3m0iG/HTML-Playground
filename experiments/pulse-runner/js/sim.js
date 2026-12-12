@@ -63,7 +63,7 @@ function compile(L) {
   L.rows = Math.max(9, Math.min(18, L.rows || 9, 18), ...L.cols.map(c => c.length));
   L.rows = Math.min(18, L.rows);
   L.ceil = FLOOR - L.rows * T;
-  L.gates = {}; L.lasers = {}; L.rots = []; L.hues = []; L.coinsTotal = 0; L.endX = 0;
+  L.gates = {}; L.lasers = {}; L.rots = {}; L.hues = []; L.coinsTotal = 0; L.endX = 0;
   L.cols.forEach((col, i) => {
     for (let j = 0; j < col.length; j++) {
       const c = col[j];
@@ -71,7 +71,7 @@ function compile(L) {
       else if (c === 'h') L.hues.push(i * T);
       else if (c === '*' || c === '\\') L.coinsTotal++;
       else if (c === 'E' && !L.endX) L.endX = i * T;
-      else if (c === '_') L.rots.push([i * T + T / 2, FLOOR - (j + 0.5) * T, i]);
+      else if (c === '_') (L.rots[i] = L.rots[i] || []).push([i * T + T / 2, FLOOR - (j + 0.5) * T]);
       else if (c === 'l') {                        // beam runs from the emitter up to the next block (or the ceiling)
         let k = j + 1; while (k < L.rows && !SOLIDS.includes(col[k] || '.')) k++;
         (L.lasers[i] = L.lasers[i] || []).push([j, k]);
@@ -315,12 +315,13 @@ function stepBody(L, S, b, click) {
     if (ls && laserOn(S.t, i) && S.x + s > left + 18 && S.x < left + 30)
       for (const [j, k2] of ls) if (b.y < FLOOR - (j + 1) * T && b.y + s > FLOOR - k2 * T) S.dead = true;
   }
-  for (const [rx, ry] of L.rots) {                  // rotating lasers: a bar through the centre, tested at points along it
-    if (Math.abs(rx - S.x - s / 2) > ROT_R + s) continue;
-    const a = S.t * 1.8 + (rx / T | 0);
-    for (let q = -8; q <= 8; q++) {
-      const px = rx + Math.cos(a) * ROT_R * q / 8, py2 = ry + Math.sin(a) * ROT_R * q / 8;
-      if (px > S.x + 2 && px < S.x + s - 2 && py2 > b.y + 2 && py2 < b.y + s - 2) S.dead = true;
+  for (let ci = Math.floor((S.x - ROT_R) / T); ci <= Math.floor((S.x + s + ROT_R) / T); ci++) {      // rotating lasers: a bar through the centre, tested at points along it
+    for (const [rx, ry] of L.rots[ci] || []) {
+      const a = S.t * 1.8 + ci;
+      for (let q = -8; q <= 8; q++) {
+        const px = rx + Math.cos(a) * ROT_R * q / 8, py2 = ry + Math.sin(a) * ROT_R * q / 8;
+        if (px > S.x + 2 && px < S.x + s - 2 && py2 > b.y + 2 && py2 < b.y + s - 2) S.dead = true;
+      }
     }
   }
   if (b.fly && b.ground) b.fly = false;
@@ -350,7 +351,7 @@ function step(L, S, held) {
   let used = false;
   for (let k = 0; k < n; k++) used = stepBody(L, S, S.b[k], click) || used;
   if (used) S.click = false;
-  for (const b of S.b) if (b.ground && (b.on === '+' || b.on === '-')) S.x = Math.max(0, S.x + (b.on === '+' ? BELT_F : -BELT_B) * SPEED * S.speed * dt);
+  { const bb = S.b.find(b => b.ground && (b.on === '+' || b.on === '-')); if (bb) S.x = Math.max(0, S.x + (bb.on === '+' ? BELT_F : -BELT_B) * SPEED * S.speed * dt); }
   if (S.port) {                            // portal: jump ahead to the matching exit, applying the gates we skip over
     const P = S.port; S.port = null;
     for (let gi = Math.floor(S.x / T); gi < Math.floor(P.x / T); gi++)

@@ -244,7 +244,7 @@ function weeklyOf(w = isoWeek()) {
   let a = Math.floor(r() * 1000);
   for (let n = 0; n < 40; n++, a++) {
     const L = LEVELS[a % LEVELS.length], rule = WEEK_RULES[Math.floor(a / LEVELS.length) % WEEK_RULES.length];
-    if (solve(L, { mods: rule[1], maxNodes: 300000 }).ok) return (weeklyPick = { w, L, name: rule[0], mods: rule[1] });
+    if (solve(L, { mods: rule[1], maxNodes: 80000 }).ok) return (weeklyPick = { w, L, name: rule[0], mods: rule[1] });
   }
   return (weeklyPick = { w, L: LEVELS[0], name: 'Shield week', mods: { shield: true } });
 }

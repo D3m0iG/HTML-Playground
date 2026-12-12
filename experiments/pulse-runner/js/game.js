@@ -24,6 +24,7 @@ save.custom = save.custom.filter(c => c && typeof c === 'object' && Array.isArra
 for (const id of Object.keys(save.stats)) if (!save.stats[id] || typeof save.stats[id] !== 'object') delete save.stats[id]; else if (!Array.isArray(save.stats[id].coins)) save.stats[id].coins = [];
 save.camp = Object.assign({ story: {}, end: 0 }, save.camp);
 if (!save.wt || typeof save.wt !== 'object' || Array.isArray(save.wt)) save.wt = {};
+save.rec = save.rec === true;
 if (!save.wk || typeof save.wk !== 'object' || Array.isArray(save.wk)) save.wk = {};
 for (const w of Object.keys(save.wk)) if (!/^\d{4}-W\d\d$/.test(w) || save.wk[w] !== true) delete save.wk[w];
 for (const w of Object.keys(save.wt)) if (!['0', '1', '2', '3'].includes(w) || !isFinite(+save.wt[w]) || +save.wt[w] <= 1 || +save.wt[w] >= 99999) delete save.wt[w]; else save.wt[w] = +save.wt[w];
@@ -200,7 +201,7 @@ const SFX = {
 // ---------- state ----------
 let screen = 'menu', held = false, G = null, ED = null, last = 0;
 
-function ui(html) { $ui.innerHTML = html; const f = $ui.querySelector('[autofocus]'); if (f) f.focus(); }
+function ui(html) { if (html && screen !== 'play') recDrop(); $ui.innerHTML = html; const f = $ui.querySelector('[autofocus]'); if (f) f.focus(); }
 function hud(html) { $hud.innerHTML = html; }
 
 // ---------- playing ----------
@@ -1104,7 +1105,7 @@ function showStats() {
 }
 const SET_LABELS = { setFx: 'fx', setVib: 'vib', setCb: 'cb', setGhost: 'ghost', setPort: 'port', setRec: 'rec' };
 function showSettings() {
-  screen = 'menu';
+  screen = 'menu'; recDrop();
   const th = Object.keys(THEMES).map(k => `<button data-a="theme" data-i="${k}" aria-pressed="${save.theme === k}">${THEMES[k].name}</button>`).join('');
   ui(`<h2>SETTINGS</h2><div class="col set">
     <label>Music volume <input type="range" id="setMusic" min="0" max="1" step="0.05" value="${save.music}"></label>
