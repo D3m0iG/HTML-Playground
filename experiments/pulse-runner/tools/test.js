@@ -4,7 +4,7 @@ const { LEVELS, EXTRA, solve, compile, newState, step, lay, rate, CHUNKS, endles
 const allCoins = process.argv[2] === 'coins';
 let fail = 0;
 const line = (ok, text) => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${text}`); };
-const coinKeys = L => L.cols.flatMap((col, i) => [...col].map((c, j) => c === '*' ? i * 32 + j : -1)).filter(k => k >= 0);
+const coinKeys = L => L.cols.flatMap((col, i) => [...col].map((c, j) => c === '*' || c === '\\' ? i * 32 + j : -1)).filter(k => k >= 0);
 
 for (const L of LEVELS) {
   const t = Date.now(), r = solve(L, { allCoins, maxNodes: allCoins ? 3000000 : 600000 });
@@ -131,7 +131,17 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
     }
     line(sim.levelFromOnsets([1, 2], 'x', 'x', 0) === null, 'music level refuses almost-empty input');
   }
-  for (const L of EXTRA.lab) line(sim.clone(newState(L, {})).gs === 1 && solve(L, { allCoins: true, maxNodes: 600000 }).ok, 'lab level ' + L.id + ' ' + L.name + ' finishes with every coin');
+  for (const L of EXTRA.lab) line(sim.clone(newState(L, {})).gs === 1 && (L.id === 'y12' ? coinKeys(L).every(c => solve(L, { coin: c, maxNodes: 600000 }).ok) : solve(L, { allCoins: true, maxNodes: 600000 }).ok),
+    'lab level ' + L.id + ' ' + L.name + (L.id === 'y12' ? ' finishes, each coin reachable' : ' finishes with every coin'));
+  {   // crossroads really has two roads: without the pad the tunnel road still finishes, and the coin below is only on that road
+    const y12 = EXTRA.lab.find(l => l.id === 'y12'), low = compile({ ...y12, cols: y12.cols.map(c => c.replace('j', '.')) });
+    line(solve(low, { maxNodes: 300000 }).ok && solve(y12, { maxNodes: 300000 }).ok && !solve(y12, { allCoins: true, maxNodes: 300000 }).ok, 'mechanic  crossroads: both roads finish, no run takes every coin');
+  }
+  const wl = mk(50, [[10, 0, '?', 4], [12, 0, '^^']]), nw = mk(50, [[10, 0, '#', 4], [12, 0, '^^']]);
+  line(solve(wl, {}).ok && !solve(nw, { maxNodes: 200000 }).ok, 'mechanic  climbing wall can be scaled, a plain wall kills');
+  const ph = mk(40, [[8, 0, '\\']]), phS = newState(ph, {}), phD = newState(ph, {}); phD.flaw = false;
+  for (const S of [phS, phD]) for (let k = 0; k < 6000 && !S.won; k++) step(ph, S, false);
+  line(ph.coinsTotal === 1 && phS.coins.length === 1 && phD.coins.length === 0, 'mechanic  phantom coin only counts while no crash has happened');
   const tx = compile({ cols: ['', 'E'], texts: [{ i: 0, j: 2, text: 'hi' }] });
   line(tx.texts.length === 1 && rate(LEVELS[0]) === rate(LEVELS[0]), 'mechanic  texts kept by compile, rate is deterministic');
 }

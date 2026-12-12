@@ -12,7 +12,7 @@ const save = Object.assign({ char: 0, hue: 186, trail: 1, music: 0.5, sfx: 0.6,
     fx: !matchMedia('(prefers-reduced-motion: reduce)').matches, stats: {}, totals: {}, ach: [], unl: 0, custom: [],
     // added with the meta layer; old saves simply get these defaults
     shards: 0, xp: 0, own: [], dfx: 'shatter', frm: '', fce: '', songPick: {}, camp: {}, mis: {}, theme: 'neon', cb: false, vib: false,
-    ghost: true, oneBest: 0, misTotal: 0, keys: {}, wt: {},
+    ghost: true, oneBest: 0, misTotal: 0, keys: {}, wt: {}, wk: {}, rec: false,
     // added with modes: endless best (tiles), two-player match counter, daily challenge records
     endBest: 0, duo: 0 },
   (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { return {}; } })());
@@ -24,6 +24,8 @@ save.custom = save.custom.filter(c => c && typeof c === 'object' && Array.isArra
 for (const id of Object.keys(save.stats)) if (!save.stats[id] || typeof save.stats[id] !== 'object') delete save.stats[id]; else if (!Array.isArray(save.stats[id].coins)) save.stats[id].coins = [];
 save.camp = Object.assign({ story: {}, end: 0 }, save.camp);
 if (!save.wt || typeof save.wt !== 'object' || Array.isArray(save.wt)) save.wt = {};
+if (!save.wk || typeof save.wk !== 'object' || Array.isArray(save.wk)) save.wk = {};
+for (const w of Object.keys(save.wk)) if (!/^\d{4}-W\d\d$/.test(w) || save.wk[w] !== true) delete save.wk[w];
 for (const w of Object.keys(save.wt)) if (!['0', '1', '2', '3'].includes(w) || !isFinite(+save.wt[w]) || +save.wt[w] <= 1 || +save.wt[w] >= 99999) delete save.wt[w]; else save.wt[w] = +save.wt[w];
 save.daily = Object.assign({ days: {}, last: '', streak: 0, top: 0 }, save.daily);
 if (!THEMES[save.theme]) save.theme = 'neon';
@@ -213,7 +215,7 @@ function startLevel(L, practice, from = 'levels', opts = {}) {
     rw: [], rwLeft: opts.mods && opts.mods.rewind ? 1 : 0, combo: 0, bestCombo: 0, ck: null, ci: 0,
     parts: [], trail: [[], []], dust: 0, zoom: S.zoom, mir: S.mirror ? -1 : 1, camY: 0, shake: 0, fade: 1, flash: 0 };
   G.camY = camTarget();
-  attemptSetup(); comboReset();
+  attemptSetup(); comboReset(); recStart();
   screen = 'play'; held = false; document.body.classList.remove('editing'); ui('');
   hud('<button data-a="pause" aria-label="Pause">II</button>' + (G.rwLeft ? '<button data-a="rewind" id="rwBtn" title="Go back 2 seconds (B)" aria-label="Rewind">REWIND 1</button>' : '') +
     (practice ? `<button data-a="cpAdd" title="Checkpoint (${esc(keyName(save.keys.cp))})" aria-label="Add checkpoint">&#9670;+</button><button data-a="cpDel" title="Remove checkpoint (X)" aria-label="Remove checkpoint">&#9670;&minus;</button><button data-a="loop" id="loopBtn" title="Repeat the part between your last checkpoint and here" aria-label="Loop this section">LOOP</button>` : ''));
@@ -236,15 +238,37 @@ function attemptSetup() {
   if (tog) { G.gh = newState(G.L); G.ghT = tog; G.ghI = 0; }
 }
 
+// optional video of the current attempt (no sound): the canvas is recorded and a download link appears when you win
+let REC = null;
+function recDrop() { if (REC) { try { if (REC.mr.state !== 'inactive') REC.mr.stop(); } catch (e) { /* already stopped */ } if (REC.url) URL.revokeObjectURL(REC.url); REC = null; } }
+function recStart() {
+  recDrop();
+  if (!save.rec || !window.MediaRecorder || !cv.captureStream || G.opts.mode === 'duo' || G.opts.bot) return;
+  try {
+    const mr = new MediaRecorder(cv.captureStream(30), MediaRecorder.isTypeSupported('video/webm') ? { mimeType: 'video/webm' } : undefined), chunks = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.start(1000); REC = { mr, chunks, url: null };
+  } catch (e) { REC = null; }
+}
+function recFinish() {
+  const r = REC; if (!r) return;
+  r.mr.onstop = () => {
+    if (REC !== r || !r.chunks.length) return;
+    r.url = URL.createObjectURL(new Blob(r.chunks, { type: 'video/webm' }));
+    const row = document.querySelector('#ui .row'); if (row && G && G.state === 'won') { const a = document.createElement('a'); a.href = r.url; a.download = 'pulse-run.webm'; a.className = 'btn'; a.textContent = 'SAVE VIDEO'; a.setAttribute('role', 'button'); row.appendChild(a); }
+  };
+  try { r.mr.stop(); } catch (e) { REC = null; }
+}
 function respawn() {
   G.attempts++;
   const cp = G.loop ? G.loop.a : G.practice && G.cps.length ? G.cps[G.cps.length - 1] : null;
   G.S = cp ? clone(cp) : G.opts.start ? clone(G.opts.start) : newState(G.L, G.opts.mods);
   G.steps = cp ? cp.steps : 0;
+  if (!G.practice && !cp) G.S.flaw = G.attempts <= 1;      // phantom coins need a run without crashes
   G.state = 'run'; G.acc = 0; G.cpT = 0; G.trail = [[], []]; G.fade = 0.6;
   if (G.S.chase !== null) G.S.chase = Math.min(G.S.chase, G.S.x - CHASE_GAP);      // a checkpoint must not respawn you inside the chaser
   G.lastN = Math.floor(G.S.t * songOf(G.L).bpm / 15);
-  attemptSetup(); comboReset(); G.rw = [];
+  attemptSetup(); comboReset(); G.rw = []; recStart();
 }
 function burst(x, y, hue, n, speed = 300, size = 6, list = G.parts) {
   if (!save.fx) return;
@@ -253,7 +277,7 @@ function burst(x, y, hue, n, speed = 300, size = 6, list = G.parts) {
     list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, max: 0.9, hue, size: size * (0.6 + Math.random()) });
   }
 }
-const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', wt: 'MENU', shared: 'MENU', challenge: 'MENU', endless: 'PLAY MENU', daily: 'PLAY MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
+const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', wt: 'MENU', shared: 'MENU', challenge: 'MENU', endless: 'PLAY MENU', daily: 'PLAY MENU', weekly: 'MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
 // events every mode shares (also used by two-player matches, with p = that player's view)
 function fxEvent(e, S, p) {
   const b = S.b[0], s = sizeOf(S), at = (h, n, sp) => burst(S.x + s / 2, b.y + s / 2, h, n, sp, 6, p.parts);
@@ -308,6 +332,7 @@ function onEvent(e) {
     else if (modded() && !G.opts.bot) extra = ' &middot; modifiers on: no stars, medals or ghost';
     if (counts() && (mode === 'daily' || modded())) {
       if (!G.practice) { save.totals.wins++; track('wins'); }
+      if (mode === 'weekly' && !G.practice && !G.opts.bot && G.opts.week && !save.wk[G.opts.week]) { save.wk[G.opts.week] = true; addShards(30); reward = ' &middot; weekly rule done: +30 shards'; title = 'WEEKLY RULE DONE'; }
       if (mode === 'daily') { title = 'DAILY COMPLETE'; extra = dailyRec(100, S.coins.length); track('coins', S.coins.length); }
       else if (G.opts.hard && !G.practice) {
         const st = stat(G.L.id), first = (st.hb || 0) < 100; st.hb = 100; title = 'HARD MODE CLEARED';
@@ -363,7 +388,7 @@ function onEvent(e) {
         persist();
       }
     }
-    G.state = 'won';
+    G.state = 'won'; recFinish();
     const r = G.opts.run, more = mode === 'one' && r.i < r.ids.length;
     const next = G.from === 'camp' && !G.practice && !G.opts.hard ? '<button data-a="campNext" autofocus>NEXT</button>' : more ? '<button data-a="oneNext" autofocus>NEXT LEVEL</button>' : wtMore ? '<button data-a="wtNext" autofocus>NEXT LEVEL</button>' : '';
     ui(`<h1>${title}</h1>
@@ -644,6 +669,15 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
         glow(hsl(ph, 80), 14, 3);
         for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(cx, cy, 8 + k * 4 + pulse * 2, 21 - k * 3, 0, 0, 7); ctx.stroke(); }
         ctx.shadowBlur = 0; ctx.fillStyle = hsl(ph, 80, 0.5); ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+      } else if (c === '?') {                  // climbing wall: a block with grip ridges
+        ctx.translate(x, y); ctx.fillStyle = hsl(hue, 10); ctx.fillRect(0, 0, T, T); glow(hsl(hue + 40, 60), 8); ctx.strokeRect(1, 1, T - 2, T - 2);
+        ctx.shadowBlur = 0; ctx.beginPath(); for (let k = 10; k < T; k += 10) { ctx.moveTo(4, k); ctx.lineTo(T - 4, k - 5); } ctx.stroke();
+      } else if (c === '\\') {                 // phantom coin: a see-through coin that is only real while you have not crashed
+        const real = !S || S.flaw, w = 16 * Math.abs(Math.cos(t * 3));
+        if (!(S && S.coins.includes(key))) {
+          ctx.globalAlpha = real ? 0.85 : 0.3; if (!real) ctx.setLineDash([3, 4]); glow(hsl(190, 75), 12);
+          ctx.beginPath(); ctx.ellipse(cx, y + T / 2, Math.max(2, w), 16, 0, 0, 7); ctx.stroke();
+        }
       } else if (c === '0' || c === ',') {     // switch (a button) / speed orb (a ring that glows)
         const gone = S && S.used.includes(key);
         if (c === '0') {
@@ -1060,7 +1094,7 @@ function showStats() {
       return `<div class="${got ? 'got' : ''}"><b>${got ? '&#10003;' : '&#9675;'} ${got || !hidden ? name : '???'}</b><small>${got || !hidden ? desc : 'Hidden achievement'}</small></div>`; }).join('')}</div>
     <div class="row"><button data-a="deaths">WHERE I CRASH</button><button data-a="records">RECORDS</button><button class="alt" data-a="menu" autofocus>BACK</button></div>`);
 }
-const SET_LABELS = { setFx: 'fx', setVib: 'vib', setCb: 'cb', setGhost: 'ghost', setPort: 'port' };
+const SET_LABELS = { setFx: 'fx', setVib: 'vib', setCb: 'cb', setGhost: 'ghost', setPort: 'port', setRec: 'rec' };
 function showSettings() {
   screen = 'menu';
   const th = Object.keys(THEMES).map(k => `<button data-a="theme" data-i="${k}" aria-pressed="${save.theme === k}">${THEMES[k].name}</button>`).join('');
@@ -1070,6 +1104,7 @@ function showSettings() {
     <label><input type="checkbox" id="setFx" ${save.fx ? '' : 'checked'}> Reduce visual effects</label>
     <label><input type="checkbox" id="setVib" ${save.vib ? 'checked' : ''}> Vibrate when you crash (phones; off while effects are reduced)</label>
     <label><input type="checkbox" id="setCb" ${save.cb ? 'checked' : ''}> Colour-blind mode (hazards get patterns)</label>
+    <label><input type="checkbox" id="setRec" ${save.rec ? 'checked' : ''}> Record a video of each attempt (no sound; a SAVE VIDEO button appears when you win)</label>
     <label><input type="checkbox" id="setPort" ${save.port ? 'checked' : ''}> Let me play with the phone upright (the picture is small; no "rotate your phone" screen)</label>
     <label><input type="checkbox" id="setGhost" ${save.ghost ? 'checked' : ''}> Show the ghost of your best run</label>
     <div class="row">Theme ${th}</div>
@@ -1097,11 +1132,11 @@ const TOOLS = [['#', 'Block'], ['^', 'Spike'], ['v', 'Ceiling spike'], ['s', 'Sm
   ['m', 'Mini'], ['M', 'Big'], ['D', 'Dual'], ['d', 'Solo'], ['z', 'Zoom out'], ['Z', 'Zoom in'], ['R', 'Mirror'], ['r', 'Unmirror'],
   ['h', 'Colour change'], ['c', 'Crystal'], ['E', 'Finish'], ['.', 'Erase'], ['sel', 'Select columns'],
   ['i', 'Ice block'], ['p', 'Spring block'], ['A', 'Beat block A'], ['b', 'Beat block B'], ['[', 'Door 1'], [']', 'Door 2'],
-  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['+', 'Belt forward'], ['-', 'Belt back'], ['0', 'Switch'], ['9', 'Barrier'], [':', 'Bridge'], [';', 'Patrol ball'], [',', 'Speed orb'], ['_', 'Rotating laser'], ['<', 'Bounce'], ['/', 'Drift'], ['6', 'Frail block'], ['8', 'Swing node'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
+  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['?', 'Climbing wall'], ['\\', 'Phantom coin'], ['+', 'Belt forward'], ['-', 'Belt back'], ['0', 'Switch'], ['9', 'Barrier'], [':', 'Bridge'], [';', 'Patrol ball'], [',', 'Speed orb'], ['_', 'Rotating laser'], ['<', 'Bounce'], ['/', 'Drift'], ['6', 'Frail block'], ['8', 'Swing node'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
   ['U', 'Wind up'], ['V', 'Wind down'], ['w', 'Wind off'], ['(', 'Dark on'], [')', 'Dark off'], ['{', 'Chaser on'], ['}', 'Chaser off'],
   ['!', 'Light'], ['>', 'Arrow right'], ['t', 'Arrow up'], ['Y', 'Arrow down'], ['%', 'Shake trigger'], ['$', 'Flash trigger'], ['txt', 'Text']];
 // palette tabs: which tools each tab shows; Erase, Select and Text are always shown
-const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:[]'], ['Hazards', '^vsxl;_'], ['Jumps', 'jJoqau'], ['Items', '*kn@TOQ8,0'], ['Modes', 'CSBWHKFPN57</'],
+const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:?[]'], ['Hazards', '^vsxl;_'], ['Jumps', 'jJoqau'], ['Items', '*\\kn@TOQ8,0'], ['Modes', 'CSBWHKFPN57</'],
   ['Gates', '1234mMDdGgzZRrUVw(){}LXI'], ['Decor', 'hc!>tYE'], ['Triggers', '%$']];
 const TOOL_ALWAYS = ['.', 'sel', 'txt'];
 const bare = L => ({ id: L.id, name: L.name, song: L.song || 0, bg: L.bg || 0, pal: L.pal || 0, rows: L.rows || 9, cols: L.cols.slice(),
@@ -1294,8 +1329,9 @@ const ACTIONS = {
     const keep = G.keep; startLevel(G.L, G.practice, G.from, G.opts); G.keep = keep;
   },
   exit() {
+    recDrop();
     if (counts()) persist();
-    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, wt: showWorldTrials, shared: showMenu, challenge: showMenu, endless: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
+    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, wt: showWorldTrials, shared: showMenu, challenge: showMenu, endless: showPlayHub, weekly: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
   },
   rewind() {
     if (!G || !G.rwLeft || !G.rw.length || (G.state !== 'run' && G.state !== 'dead')) return;

@@ -154,6 +154,7 @@ function showPlayHub() {
     <button data-a="levels">FREE PLAY<small class="blk">every level, practice, time trial, modifiers, hard mode</small></button>
     <button data-a="oneInfo">ONE LIFE RUN<small class="blk">campaign levels back to back</small></button>
     <button data-a="worldTrials">WORLD TRIALS<small class="blk">a whole world against the clock</small></button>
+    <button data-a="weekly">WEEKLY RULE<small class="blk">a level with a special rule, new every week</small></button>
     <button data-a="musicLevel">MUSIC LEVEL<small class="blk">build a level from your own song</small></button></div>
     <div class="col"><button data-a="daily">DAILY CHALLENGE<small class="blk">${today ? 'today: best ' + today.b + '%' : 'a new level every day'} &middot; streak ${streakNow()}</small></button>
     <button data-a="endless">ENDLESS<small class="blk">best distance ${save.endBest}</small></button>
@@ -234,6 +235,26 @@ document.addEventListener('change', async e => {
   save.custom.push(compile(bare(L))); save.songPick[id] = -1; userAudio = { name: f.name.slice(0, 40), buf };
   checkProgress(); persist(); startLevel(save.custom[save.custom.length - 1], false, 'levels');
 });
+// weekly rule: one main level with one rule (a modifier), the same for everybody this week; the pair is checked by the search bot
+const WEEK_RULES = [['Mini week', { mini: true }], ['Mirror week', { mirror: true }], ['Flip week', { flip: true }], ['Speed week', { speed: 1 }], ['Shield week', { shield: true }]];
+let weeklyPick = null;
+function weeklyOf(w = isoWeek()) {
+  if (weeklyPick && weeklyPick.w === w) return weeklyPick;
+  const r = seeded('weekly' + w);
+  let a = Math.floor(r() * 1000);
+  for (let n = 0; n < 40; n++, a++) {
+    const L = LEVELS[a % LEVELS.length], rule = WEEK_RULES[Math.floor(a / LEVELS.length) % WEEK_RULES.length];
+    if (solve(L, { mods: rule[1], maxNodes: 300000 }).ok) return (weeklyPick = { w, L, name: rule[0], mods: rule[1] });
+  }
+  return (weeklyPick = { w, L: LEVELS[0], name: 'Shield week', mods: { shield: true } });
+}
+function showWeekly() {
+  screen = 'menu'; G = null; hud('');
+  const P = weeklyOf(), done = save.wk[P.w];
+  ui(`<h2>WEEKLY RULE</h2><p>${esc(P.w)} &middot; <b>${esc(P.name)}</b>: play ${esc(P.L.name)} with ${esc(Object.keys(P.mods).map(k => MOD_NAMES[k]).join(' + '))}. The same for everyone this week.</p>
+    <p>${done ? 'Done this week.' : 'Finish it once this week for +30 shards.'} <small>(Modifier runs give no stars or medals.)</small></p>
+    <div class="row"><button data-a="weeklyGo" autofocus>PLAY</button><button class="alt" data-a="playHub">BACK</button></div>`);
+}
 function showOneInfo() {
   screen = 'menu'; const n = campMain().length;
   ui(`<h2>ONE LIFE RUN</h2><p>Play the ${n} campaign levels back to back. One crash ends the run.</p>
@@ -444,6 +465,7 @@ const SCREEN_ACTIONS = {
     showStory(nx);
   },
   equipCrown() { save.char = CHARS.indexOf('crown'); persist(); toast('Signal Crown equipped'); },
+  weekly: showWeekly, weeklyGo() { const P = weeklyOf(); startLevel(P.L, false, 'weekly', { mode: 'weekly', mods: { ...P.mods }, week: P.w }); },
   worldTrials: showWorldTrials, musicLevel: showMusicLevel,
   wtStart(w) { w = +w; const ids = wtIds(w); if (!ids.length || !ids.every(lvDone)) return; startLevel(levelById(ids[0]), false, 'wt', { mode: 'wt', run: { ids, i: 0, w, total: 0 } }); },
   wtNext() { const r = G.opts.run; startLevel(levelById(r.ids[r.i]), false, 'wt', { mode: 'wt', run: r }); },

@@ -14,6 +14,7 @@ const SLOW_T = 2;                                 // time crystal: slow motion f
 const SLAM_V = 1300;                              // slam mode: a press in the air dives at this speed and breaks frail blocks
 const DRIFT_A = 900, DRIFT_MAX = 520, BOUNCE_V = 0.85, BOUNCE_DROP = 1000;   // drift: a ship with momentum; bounce: auto hops, press to drop
 const ORB_T = 1.5, ORB_K = 1.35, BELT_F = 0.45, BELT_B = 0.35, ROT_R = 1.6 * T;   // speed orb, conveyor push, rotating laser radius
+const CLIMB_V = 330, SLIDE_V = 160;                 // wall block: hold to climb it, let go to slide down
 const MAG_G = 9000;                               // magnet: pull toward the surface it sticks to
 const ICE_DELAY = 0.12, SPRING_T = 0.6, CANNON_V = 1300, CANNON_G = 2400, WIND_A = 1500;
 const CHASE_V = SPEED * 0.9, CHASE_GAP = 4 * T, CHASE_MAX = 6 * T, INV_T = 0.5;   // chaser: slower than normal speed, faster than slow
@@ -22,8 +23,8 @@ const SPEEDS = { 1: 0.8, 2: 1, 3: 1.25, 4: 1.5 };
 const MODES = { C: 'cube', S: 'ship', B: 'ball', W: 'wave', H: 'hopper', K: 'blink', F: 'flutter', P: 'glider', N: 'magnet', 5: 'slam', 7: 'rope', '<': 'bounce', '/': 'drift' };
 const GATES = '1234CSBWHKFmMDdgGzZRrPNUVw(){}LXI57</';   // full-height gates, triggered by crossing them
 const TRIGS = '%$';                               // invisible triggers: crossing them only emits an event
-const SOLIDS = '#=~fip[]Abye6+-9:';
-const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_' + TRIGS + GATES;   // every character a level may contain
+const SOLIDS = '#=~fip[]Abye6+-9:?';
+const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_?\\' + TRIGS + GATES;   // every character a level may contain
 
 // Cell characters:  # block   ^ spike   v ceiling spike   s small spike   = moving platform   ~ blinking block
 //   f falling platform   x saw   l laser emitter (beam goes up to the next block)
@@ -35,6 +36,7 @@ const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_' + TRIGS + GATES
 //   y hold block (solid while you press)   e release block (solid while you do not)   O/Q portal in / out (O sends you to the next Q to its right, speed kept)
 //   + - conveyor (forward / back push while you stand on it)   0 switch   9 barrier (solid until the switch)   : bridge (solid after it)
 //   ; patrol (a spiked ball that moves up and down)   , speed orb (1.5 s faster)   _ rotating laser
+//   ? climbing wall (you cling to its side: hold = climb, release = slide)   \ phantom coin (only counts while you have not crashed this run)
 //   T time crystal (slows everything for 2 s)   6 frail block (a slam breaks it)   8 swing node (rope anchor)
 // Gates:  1-4 speed   C S B W H K F P N mode   m/M mini/normal   D/d dual/single   G/g gravity up/down
 //         z/Z zoom out/normal   R/r mirror on/off   U/V/w wind up/down/off   ( ) dark on/off   { } chaser on/off   L/X/I low / heavy / normal gravity   5 slam mode   7 rope mode   < bounce mode   / drift mode
@@ -66,7 +68,7 @@ function compile(L) {
       const c = col[j];
       if (GATES.includes(c) || TRIGS.includes(c)) (L.gates[i] = L.gates[i] || []).push(c);
       else if (c === 'h') L.hues.push(i * T);
-      else if (c === '*') L.coinsTotal++;
+      else if (c === '*' || c === '\\') L.coinsTotal++;
       else if (c === 'E' && !L.endX) L.endX = i * T;
       else if (c === '_') L.rots.push([i * T + T / 2, FLOOR - (j + 0.5) * T, i]);
       else if (c === 'l') {                        // beam runs from the emitter up to the next block (or the ceiling)
@@ -86,7 +88,7 @@ function newState(L, mods) {
   const sp = mods.speed || 0;
   const S = { t: 0, x: 0, speed: SPEEDS[Math.max(1, Math.min(4, 2 + sp))], mode: 'cube', mini: false, zoom: 1, mirror: !!mods.mirror,
     held: false, click: false, dead: false, won: false, b: [newBody(L)], coins: [], used: [], fall: {}, ev: [],
-    mods, sp, gs: 1, sw: false, bst: 0, slow: 0, dt: DT, port: null, keys: [], shield: mods.shield ? 1 : 0, inv: 0, wind: 0, dark: false, chase: null };
+    mods, sp, gs: 1, flaw: true, sw: false, bst: 0, slow: 0, dt: DT, port: null, keys: [], shield: mods.shield ? 1 : 0, inv: 0, wind: 0, dark: false, chase: null };
   if (mods.mini) gate(S, 'm');
   if (mods.flip) Object.assign(S.b[0], { g: -1, y: L.ceil });
   S.ev.length = 0;
@@ -242,6 +244,7 @@ function stepBody(L, S, b, click) {
         if (m === 'wave') { S.dead = true; landed = false; }
         else if (b.vy >= 0 && py + s <= top + TOL && (b.g > 0 || free)) { b.y = top - s; b.vy = 0; b.ground = true; b.on = c; }
         else if (b.vy <= 0 && py >= top + T - TOL && (b.g < 0 || free)) { b.y = top + T; b.vy = 0; b.ground = true; b.on = c; }
+        else if (c === '?' && m !== 'wave') { S.x = Math.min(S.x, left - s - 0.01); b.vy = S.held ? -b.g * CLIMB_V : b.g * SLIDE_V; landed = false; }
         else { S.dead = true; landed = false; }
         if (landed && c === 'f' && S.fall[key] === undefined) {      // the whole platform starts to drop
           for (let a = i; (L.cols[a] || '')[j] === 'f'; a--) if (S.fall[a * 32 + j] === undefined) S.fall[a * 32 + j] = S.t;
@@ -263,6 +266,7 @@ function stepBody(L, S, b, click) {
         if (dx * dx + dy * dy < 20 * 20) S.dead = true;
       } else if (b.y + s > top - 8 && b.y < top + T + 8) {
         if (c === '*') { if (!S.coins.includes(key)) { S.coins.push(key); S.ev.push('coin'); } }
+        else if (c === '\\') { if (S.flaw && !S.coins.includes(key)) { S.coins.push(key); S.ev.push('coin'); } }
         else if (c === 'k' || c === 'n' || c === '@') {
           if (!S.used.includes(key)) {
             S.used.push(key);
@@ -376,7 +380,7 @@ function stateAt(L, x, mods) {
   return S;
 }
 
-const coinKeys = L => L.cols.flatMap((col, i) => [...col].map((c, j) => c === '*' ? i * 32 + j : -1)).filter(k => k >= 0);
+const coinKeys = L => L.cols.flatMap((col, i) => [...col].map((c, j) => c === '*' || c === '\\' ? i * 32 + j : -1)).filter(k => k >= 0);
 
 // Depth-first search over "hold / release" choices. Proves a level can be finished and returns the
 // winning inputs (one character per SOLVE_K steps). With allCoins it also has to pick up every coin,
@@ -909,6 +913,13 @@ const EXTRA = {
     lvl('y10', 'Bounce & Drift', 3, 4, 2, 1, 130, [[6, 0, '<'], [12, 0, '^'], [18, 0, '^'], [24, 0, '^'], [21, 2, '*'], [44, 0, 'C'], [52, 0, '/'], [64, 0, '#', 4], [64, 6, '#', 4],
       [74, 0, '#', 3], [74, 5, '#', 5], [70, 2, '*'], [90, 0, 'C'], [96, 0, '^'], [100, 0, '*'], [110, 0, 'h'], [122, 0, 'E']],
       [{ i: 8, j: 5, text: 'Bounce: it hops by itself, press in the air to drop' }, { i: 54, j: 7, text: 'Drift: hold to rise, but it keeps its momentum' }]),
+    lvl('y11', 'Wall Run', 4, 5, 3, 2, 130, [[14, 0, '?', 4], [17, 0, '^^'], [28, 0, '?', 7], [32, 0, '^'], [22, 0, '\\'], [50, 0, '?', 5], [54, 0, '?', 5], [58, 0, '^^'], [52, 2, '*'],
+      [80, 0, '^'], [90, 0, '^^'], [100, 0, '*'], [110, 0, 'h'], [122, 0, 'E']],
+      [{ i: 8, j: 6, text: 'Hold against a wall to climb it, let go to slide' }, { i: 16, j: 3, text: 'The ghost coin only appears if you have not crashed yet' }]),
+    // two roads: jump the pad for the high road (two coins, spikes) or jump over it and run the tunnel below (one coin); both reach the exit
+    lvl('y12', 'Crossroads', 3, 6, 4, 4, 130, [[14, 0, '^'], [20, 0, '^^'], [28, 0, 'j'], [30, 2, '##########################'], [34, 3, '*'], [38, 3, '^'], [44, 3, '*'], [50, 3, '^^'],
+      [40, 0, '*'], [62, 0, '^'], [70, 0, '^^'], [90, 0, '^'], [110, 0, 'h'], [122, 0, 'E']],
+      [{ i: 22, j: 5, text: 'Take the pad for the high road, or jump over it for the tunnel' }]),
   ],
   tutorials: [
     lvl('t_cube', 'Cube Basics', 1, 0, 0, 0, 135, [[14, 0, '^'], [26, 0, '^'], [26, 2, '*'], [38, 0, '^^'], [50, 0, '######'], [53, 1, '###'], [54, 2, '*'],

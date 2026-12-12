@@ -248,12 +248,13 @@ function cleanSave(w) {
     shards: int(o.shards, 0, 1e7), xp: int(o.xp, 0, 1e8), own: ids(o.own, 40, x => SHOP.some(s => s.id === x)),
     dfx: SHOP.some(s => s.kind === 'death' && s.v === o.dfx) ? o.dfx : 'shatter', frm: SHOP.some(s => s.kind === 'frame' && s.v === o.frm) ? o.frm : '',
     fce: SHOP.some(s => s.kind === 'face' && s.v === o.fce) ? o.fce : '', theme: THEMES[o.theme] ? o.theme : 'neon',
-    cb: bool(o.cb, false), vib: bool(o.vib, false), port: bool(o.port, false), ghost: bool(o.ghost, true), oneBest: int(o.oneBest, 0, 99999), misTotal: int(o.misTotal, 0, 99999), wt: {},
+    cb: bool(o.cb, false), vib: bool(o.vib, false), port: bool(o.port, false), ghost: bool(o.ghost, true), oneBest: int(o.oneBest, 0, 99999), misTotal: int(o.misTotal, 0, 99999), wt: {}, wk: {}, rec: bool(o.rec, false),
     ach: ids(o.ach, 60), stats: {}, totals: {}, songPick: {}, keys: {}, custom: [], mis: { wk: '', p: {}, done: [] },
     camp: { story: {}, end: o.camp && o.camp.end ? 1 : 0, mig: o.camp && o.camp.mig ? 1 : 0, old: o.camp && Array.isArray(o.camp.old) ? o.camp.old.filter(x => x === 'n3' || x === 'n5') : [] },
     endBest: int(o.endBest, 0, 1e7), duo: int(o.duo, 0, 1e7), daily: { days: {}, last: '', streak: 0, top: 0 },
   };
   if (o.wt && typeof o.wt === 'object') for (const w of ['0', '1', '2', '3']) { const v = +o.wt[w]; if (isFinite(v) && v > 1 && v < 99999) out.wt[w] = Math.round(v * 100) / 100; }
+  if (o.wk && typeof o.wk === 'object') for (const w of Object.keys(o.wk).slice(0, 200)) if (/^\d{4}-W\d\d$/.test(w) && o.wk[w] === true) out.wk[w] = true;
   const day = /^\d{4}-\d\d-\d\d$/, dy = o.daily && typeof o.daily === 'object' ? o.daily : {};
   if (dy.days && typeof dy.days === 'object') for (const d of Object.keys(dy.days).filter(k => day.test(k)).sort().slice(-60)) {
     const r = dy.days[d]; if (r && typeof r === 'object') out.daily.days[d] = { b: int(r.b, 0, 100), c: int(r.c, 0, 3) };
