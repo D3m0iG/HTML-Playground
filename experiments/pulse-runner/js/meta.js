@@ -141,7 +141,8 @@ function levelGoal(L) {
   if (!L || typeof L.id !== 'string') return null;
   let h = 0; for (const ch of L.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const n = GOAL_STY[L.id];
-  if (n && (h % 2 || !L.coinsTotal)) return { k: 'sty', n, text: 'Score STYLE ' + n + ' in one run (skim close past spikes)' };
+  // y12: its two roads split the coins, so no single run takes all three: it always gets the STYLE goal
+  if (n && (h % 2 || !L.coinsTotal || L.id === 'y12')) return { k: 'sty', n, text: 'Score STYLE ' + n + ' in one run (skim close past spikes)' };
   if (L.coinsTotal) return { k: 'coins', n: L.coinsTotal, text: 'Finish one run with all ' + L.coinsTotal + ' coins' };
   return null;
 }

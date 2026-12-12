@@ -197,6 +197,9 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
       if (!S.won || S.gz.length < n) bad.push(id + ' ' + S.gz.length + '<' + n);
     }
     line(!bad.length, 'goals     every STYLE goal is reached by the bot ' + bad.join(' '));
+    const lg = Function('GOAL_STY', 'return ' + src.slice(src.indexOf('function levelGoal'), src.indexOf('const goalMet')))(tbl), gs = all.map(lg);
+    const coinBad = all.filter((L, k) => gs[k] && gs[k].k === 'coins' && !solve(L, { allCoins: true, maxNodes: 1500000 }).ok).map(L => L.id);
+    line(gs.filter(g => g && g.k === 'sty').length >= 10 && gs.filter(g => g && g.k === 'coins').length >= 10 && !coinBad.length, 'goals     both kinds of goal are handed out, and every coin goal can be done in one run ' + coinBad.join(' '));
   }
   { // orbit node and box
     const runB = (L, f, n = 9000) => { const S = newState(L, {}); for (let k = 0; k < n && !S.won && !S.dead; k++) step(L, S, f(S, k)); return S; };
@@ -214,6 +217,15 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
     line(TUTOR.length >= 60 && new Set(TUTOR.map(t => t.id)).size === TUTOR.length && !bad.length, 'tutorial  all ' + TUTOR.length + ' lessons can be finished ' + bad.join(' '));
     const cw = mk(40, [[14, 0, '?', 4]]), cS = newState(cw, {}); for (let k = 0; k < 3000 && !cS.dead && !cS.won; k++) step(cw, cS, false);
     line(cS.dead && solve(mk(40, [[14, 0, '?', 4], [15, 0, '#', 4]]), { maxNodes: 300000 }).ok, 'mechanic  climbing wall is solid (walking into it without holding crashes) and can lead onto a block');
+  }
+  { // review fixes: a box you jump over stays behind; a mode gate or dual ends an orbit
+    const L = mk(60, [[10, 0, '¤'], [30, 0, '^']]), S = newState(L, {}); let pushed = false;
+    for (let k = 0; k < 9000 && !S.dead && !S.won; k++) { if (S.pb) pushed = true; step(L, S, pushed && S.x > 520 && S.x < 540); }
+    line(pushed && S.dead && Math.floor(S.x / T) >= 29, 'review    a box you jump over stays behind (it does not jump ahead to fill the next spike)');
+    const O = newState(mk(40, []), {}); O.b[0].orb = { cx: 300, cy: 300, R: 80, a: 3, left: 6 };
+    const O2 = sim.clone(O);
+    step(mk(40, [[0, 0, 'S']]), O, true); step(mk(40, [[0, 0, 'D']]), O2, true);
+    line(O.b[0].orb === null && O2.b.every(b => !b.orb), 'review    a mode gate or a dual gate ends an orbit');
   }
   line(sim.tempoOf([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]) === 120 && sim.tempoOf([0, 3]) === 0 && compile({ cols: ['A', 'E'], bpm: 90 }).bpm === 90 && sim.beatOf({ bpm: 120 }, 1.01) === 2, 'mechanic  tempo of a song from its beats, and a music level follows it');
   }

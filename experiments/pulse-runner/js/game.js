@@ -36,7 +36,7 @@ if (save.mute) { save.music = 0; save.sfx = 0; } delete save.mute;            //
 if (localStorage.getItem('pulseRunnerBest') && !save.stats.l1)             // carry over the best score from version 1
   save.stats.l1 = { best: +localStorage.getItem('pulseRunnerBest'), pbest: 0, coins: [] };
 save.custom.forEach(compile);
-const saveData = () => ({ ...save, custom: save.custom.map(({ id, name, song, bg, pal, rows, cols, texts, rating }) => ({ id, name, song, bg, pal, rows, cols, texts, rating })) });
+const saveData = () => ({ ...save, custom: save.custom.map(({ id, name, song, bg, pal, rows, cols, texts, rating, bpm }) => ({ id, name, song, bg, pal, rows, cols, texts, rating, bpm })) });
 // Storage tight? Ghosts of custom levels go first, then every ghost; the rest of the save is never dropped.
 function persist() {
   const ghosts = () => Object.entries(save.stats).filter(([, s]) => s.ghost);
@@ -248,7 +248,7 @@ function camTarget(g = G) {
 // Per-attempt setup: the input recording for the ghost, and the ghost of the best run, which is replayed by stepping a second state.
 function attemptSetup() {
   G.rec = ghostable() ? [] : null; G.recH = false; G.gh = null;
-  const st = peek(G.L.id), tog = G.opts.ghost ? ghostUnpack(G.opts.ghost) : save.ghost && !G.practice && !G.opts.start && !G.opts.bot && !modded() ? ghostUnpack(st.ghost) : null;
+  const st = peek(G.L.id), tog = G.opts.ghost ? ghostUnpack(G.opts.ghost) : save.ghost && !G.opts.ghosts && !G.practice && !G.opts.start && !G.opts.bot && !modded() ? ghostUnpack(st.ghost) : null;
   if (tog) { G.gh = newState(G.L); G.ghT = tog; G.ghI = 0; }
   G.ghs = Array.isArray(G.opts.ghosts) ? G.opts.ghosts.map((o, k) => ({ S: newState(G.L), T: ghostUnpack(o.g), I: 0, s: o.s, name: o.name, hue: save.hue + 70 * (k + 1) })) : null;     // ghost race
 }
@@ -399,10 +399,12 @@ function onEvent(e) {
       extra = ` &middot; ${save.tut.length} / ${TUTOR.length} mechanics learned`;
     }
     if (G.from === 'race' && G.ghs) {      // ghost race: your place among the ghosts by finishing time
-      const mine = G.steps, place = 1 + G.ghs.filter(o => o.s < mine).length;
+      // a ghost's time is what its replay really did (o.fin), never the number written in its link; one still running is behind you
+      const mine = G.steps, done = G.ghs.filter(o => o.fin !== undefined && o.fin < mine), place = 1 + done.length, friends = G.ghs.filter(o => o.name !== 'Your best');
       title = place === 1 ? 'YOU WIN THE RACE' : 'RACE FINISHED';
-      extra = ` &middot; place ${place} of ${G.ghs.length + 1} &middot; ` + [{ name: 'You', s: mine }, ...G.ghs].sort((a, b) => a.s - b.s).map(o => esc(o.name) + ' ' + (o.s * DT).toFixed(2) + ' s').join(', ');
-      if (place === 1 && G.ghs.length >= 2 && !G.opts.bot) { save.gr++; checkProgress(); }
+      extra = ` &middot; place ${place} of ${G.ghs.length + 1} &middot; ` + [{ name: 'You', fin: mine }, ...G.ghs].sort((a, b) => (a.fin === undefined ? 1e9 : a.fin) - (b.fin === undefined ? 1e9 : b.fin))
+        .map(o => esc(o.name) + ' ' + (o.fin === undefined ? 'behind' : (o.fin * DT).toFixed(2) + ' s')).join(', ');
+      if (place === 1 && friends.length >= 2 && !G.opts.bot) { save.gr++; checkProgress(); }      // Ghost Champion: at least two friends' ghosts
     }
     if (G.from === 'challenge') {      // a friend's ghost: compare the time of this attempt
       const mine = G.steps * DT, theirs = G.opts.ghostSteps * DT;
@@ -490,7 +492,7 @@ function updatePlay(dt) {
       while (g.ghI < g.ghT.length && g.ghT[g.ghI] <= g.steps) g.ghI++;
       step(g.L, g.gh, (g.ghI & 1) === 1); g.gh.ev.length = 0;
     }
-    if (g.ghs) for (const o of g.ghs) if (!o.S.dead && !o.S.won) { while (o.I < o.T.length && o.T[o.I] <= g.steps) o.I++; step(g.L, o.S, (o.I & 1) === 1); o.S.ev.length = 0; }
+    if (g.ghs) for (const o of g.ghs) if (!o.S.dead && !o.S.won) { while (o.I < o.T.length && o.T[o.I] <= g.steps) o.I++; step(g.L, o.S, (o.I & 1) === 1); o.S.ev.length = 0; if (o.S.won) o.fin = g.steps + 1; }
     step(g.L, S, inp);
     g.steps++;
     for (const e of S.ev) onEvent(e);
@@ -544,7 +546,7 @@ function drawBox(y0, h) {
 const wetAt = (L, i, j) => { const at = (a, b) => (L.cols[a] || '')[b], c = at(i, j);
   return c === 'æ' || (!!c && c !== '.' && !SOLIDS.includes(c) && !GATES.includes(c) && (at(i, j + 1) === 'æ' || at(i, j - 1) === 'æ' || (at(i - 1, j) === 'æ' && at(i + 1, j) === 'æ'))); };
 // a boss level: phase gates (ß); the last one means the boss is beaten, so a level with n of them has n - 1 phases
-const bossPhases = L => L.nbo !== undefined ? L.nbo : (L.nbo = Object.values(L.gates || {}).reduce((n, g) => n + g.filter(c => c === 'ß').length, 0));
+const bossPhases = L => Object.values(L.gates || {}).reduce((n, g) => n + g.filter(c => c === 'ß').length, 0);      // not cached: the editor changes levels in place
 const GATE_LABEL = { 1: 'SLOW', 2: 'NORMAL', 3: 'FAST', 4: 'TURBO', C: 'CUBE', S: 'SHIP', B: 'BALL', W: 'WAVE', H: 'HOPPER', K: 'BLINK', F: 'FLUTTER',
   m: 'MINI', M: 'BIG', D: 'DUAL', d: 'SOLO', G: 'FLIP UP', g: 'FLIP DOWN', z: 'ZOOM OUT', Z: 'ZOOM IN', R: 'MIRROR', r: 'UNMIRROR',
   P: 'GLIDER', N: 'MAGNET', U: 'WIND UP', V: 'WIND DOWN', w: 'WIND OFF', '(': 'DARK', ')': 'LIGHT', '{': 'CHASER', '}': 'CHASER OFF', L: 'LOW GRAV', X: 'HEAVY', I: 'GRAV NORMAL', 5: 'SLAM', 7: 'ROPE', '<': 'BOUNCE', '/': 'DRIFT', 'þ': 'POGO', 'ð': 'HOOK', 'ß': 'BOSS PHASE', 'ł': 'ELASTIC', 'ŝ': 'SHADOW' };
@@ -1080,8 +1082,11 @@ function drawPlay() {
   ctx.fillStyle = g.practice ? '#7dff5a' : hsl(hue); ctx.fillRect(300, 20, 3.6 * pct(), 8);
   ctx.fillStyle = '#fff'; ctx.fillText(pct() + '%', 670, 30);
   if (L.coinsTotal) { ctx.fillStyle = hsl(45, 65); ctx.fillText('COINS ' + S.coins.length + '/' + L.coinsTotal, 730, 30); }
-  if (S.gz.length) { ctx.fillStyle = hsl(300, 70); ctx.fillText('STYLE ' + S.gz.length, 730, 50); }
-  if (S.kt > 0) { ctx.fillStyle = hsl(60, 75); ctx.fillText('KEY ' + S.kt.toFixed(1) + ' s', 730, 70); }
+  { const nb = bossPhases(L), rows = [S.gz.length ? 1 : 0, S.kt > 0 ? 1 : 0].reduce((a, b) => a + b, 0);       // extra HUD lines get their own dark strip
+    if (rows) { ctx.fillStyle = 'rgba(11, 5, 36, .7)'; ctx.fillRect(720, 44, 200, 6 + rows * 20); }
+    if (nb && S.ph > 0) { ctx.fillStyle = 'rgba(11, 5, 36, .7)'; ctx.fillRect(0, 44, 230, 36); } }
+  if (S.gz.length) { ctx.fillStyle = hsl(300, 70); ctx.fillText('STYLE ' + S.gz.length, 730, 62); }
+  if (S.kt > 0) { ctx.fillStyle = hsl(60, 75); ctx.fillText('KEY ' + S.kt.toFixed(1) + ' s', 730, S.gz.length ? 82 : 62); }
   { const nb = bossPhases(L); if (nb && S.ph > 0) { ctx.fillStyle = hsl(0, 75); ctx.fillText(S.ph < nb ? 'BOSS PHASE ' + S.ph + ' / ' + (nb - 1) : 'BOSS DOWN', 16, 70); } }
   const m = g.opts.mode, mods = g.opts.mods || {}, line2 = [m === 'tt' ? 'TIME ' + fmtTime(g.clock) : m === 'one' ? 'LEVEL ' + (g.opts.run.i + 1) + ' / ' + g.opts.run.ids.length :
     m === 'wt' ? 'TRIAL ' + (g.opts.run.i + 1) + ' / ' + g.opts.run.ids.length + '  ' + fmtTime(g.opts.run.total + g.clock) :

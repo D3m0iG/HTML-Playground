@@ -135,13 +135,13 @@ function gate(S, c) {
   else if (c === '(' || c === ')') S.dark = c === '(';
   else if (c === '{') { if (S.chase === null) S.chase = S.x - CHASE_GAP; }
   else if (c === '}') S.chase = null;
-  else if (MODES[c]) { if (S.mode !== MODES[c]) { S.mode = MODES[c]; for (const b of S.b) { b.vy *= 0.5; b.boost = 0; b.dash = false; b.slam = false; b.rope = null; b.hk = null; } } }
+  else if (MODES[c]) { if (S.mode !== MODES[c]) { S.mode = MODES[c]; for (const b of S.b) { b.vy *= 0.5; b.boost = 0; b.dash = false; b.slam = false; b.rope = null; b.hk = null; b.orb = null; } } }
   else if (c === 'm' || c === 'M') {
     const mini = c === 'm';
     if (mini !== S.mini) { const d = SIZE - MINI; for (const b of S.b) if (b.g > 0) b.y += mini ? d : -d; S.mini = mini; }
   }
   else if (c === 'L' || c === 'X' || c === 'I') S.gs = c === 'L' ? 0.55 : c === 'X' ? 1.5 : 1;
-  else if (c === 'D') { if (S.b.length < 2) S.b.push({ ...S.b[0], g: -S.b[0].g, vy: 0, ground: false, rope: null, slam: false }); }
+  else if (c === 'D') { if (S.b.length < 2) S.b.push({ ...S.b[0], g: -S.b[0].g, vy: 0, ground: false, rope: null, slam: false, hk: null, orb: null }); for (const o of S.b) o.orb = null; }
   else if (c === 'd') { S.b.length = 1; S.teth = false; }
   else if (c === 'ß') { S.ph++; S.ev.push('phase'); return; }
   else if (c === 'ł') S.teth = true;
@@ -200,7 +200,7 @@ function stepBody(L, S, b, click) {
         }
       }
     }
-    if (b.orb && S.held && b.orb.left > 0) {        // clockwise on screen, at running speed
+    if (b.orb && S.held && b.orb.left > 0 && S.b.length === 1) {        // clockwise on screen, at running speed
       const O = b.orb, da = SPEED * S.speed * dt / O.R; O.a += da; O.left -= da;
       S.x = O.cx + Math.cos(O.a) * O.R - s / 2;
       b.vy = (O.cy + Math.sin(O.a) * O.R - s / 2 - b.y) / dt;
@@ -310,7 +310,7 @@ function stepBody(L, S, b, click) {
         else if (c === '¤' && !S.pb && m !== 'wave' && !b.sh) {      // box: start pushing it
           S.used.push(key); S.pb = { j, x: S.x + s }; landed = false; S.ev.push('crack');
         }
-        else if ((c === 'ø' || c === '?') && wasG && !S.held && m !== 'wave') { S.dead = true; landed = false; }   // no endless standing at a wall
+        else if ((c === 'ø' || c === '?') && wasG && !S.held && m !== 'wave' && m !== 'bounce' && m !== 'pogo') { S.dead = true; landed = false; }   // no endless standing at a wall
         else if (c === 'ø' && m !== 'wave' && !b.sh) {       // wall jump: slide down the side; a press kicks you up
           S.x = Math.min(S.x, left - s - 0.01); landed = false;
           if (click) { b.vy = -b.g * JUMP * WJ_K * k; usedClick = true; S.ev.push('jump'); }
@@ -434,7 +434,7 @@ function step(L, S, held) {
   if (used) S.click = false;
   if (S.pb) {                              // a pushed box: it stays in front of you, drops into gaps, fills the first spike, is crushed by nothing
     const P = S.pb, by = S.b[0].y, top = FLOOR - (P.j + 1) * T;
-    if (by + s > top + 4 && by < top + T - 4 && S.x + s >= P.x) P.x = S.x + s;      // pushed only by a body at its height; jump over it and it stays
+    if (by + s > top + 4 && by < top + T - 4 && S.x + s >= P.x && S.x + s - P.x < T / 2) P.x = S.x + s;      // pushed only from behind at its height; jump over it and it stays
     const c0 = Math.floor(P.x / T), c1 = Math.floor((P.x + T - 1) / T);
     while (P.j > 0 && ![c0, c1].some(ci => isSolid(L, S, ci, P.j - 1))) P.j--;          // nothing below: it drops a row
     for (const ci of [c0, c1]) {
@@ -455,6 +455,7 @@ function step(L, S, held) {
     for (let gi = Math.floor(S.x / T); gi < Math.floor(P.x / T); gi++)
       if (L.gates[gi] && !S.used.includes(-gi - 1)) { S.used.push(-gi - 1); for (const c of L.gates[gi]) gate(S, c); }
     S.x = P.x; P.k.y = P.y;
+    for (const o of S.b) o.orb = null;     // an orbit does not survive a jump through a portal
     for (const o of S.b) if (o !== P.k) o.y = o.g > 0 ? FLOOR - sizeOf(S) : L.ceil;     // a second body lands on its own floor / ceiling
   }
   if (S.chase !== null) {                  // the chaser wall never drops more than CHASE_MAX behind

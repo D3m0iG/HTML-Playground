@@ -32,9 +32,9 @@ const TUTOR_DATA = [
   ['u_water', 'Blocks', 'Water', 'In water, hold to swim up and let go to sink', 70, [[12, 0, 'æ'.repeat(30), 6], [18, 0, '^^^^^^'], [30, 5, 'vvv'], [34, 0, '^^^^^^']]],
   // ---- hazards
   ['u_saw', 'Hazards', 'Saws', 'Saws are round: give them room', 60, [[14, 0, 'x'], [24, 2, 'x'], [34, 0, 'x'], [40, 2, 'x']]],
-  ['u_laser', 'Hazards', 'Lasers', 'Lasers blink: pass when the beam is off', 66, [[14, 0, 'l'], [14, 4, '#'], [26, 0, 'l'], [26, 4, '#'], [38, 0, 'l'], [38, 4, '#']]],
+  ['u_laser', 'Hazards', 'Lasers', 'Lasers blink: pass when the beam is off', 66, [[14, 0, 'l'], [14, 4, '#'], [17, 0, '^'], [26, 0, 'l'], [26, 4, '#'], [29, 0, '^'], [38, 0, 'l'], [38, 4, '#'], [41, 0, '^']]],
   ['u_patrol', 'Hazards', 'Patrol balls', 'Patrol balls ride up and down: watch their rhythm', 64, [[14, 2, ';'], [26, 2, ';'], [38, 1, ';']]],
-  ['u_rot', 'Hazards', 'Rotating lasers', 'A rotating laser sweeps around its hub', 66, [[18, 3, '_'], [36, 4, '_']]],
+  ['u_rot', 'Hazards', 'Rotating lasers', 'A rotating laser sweeps around its hub', 66, [[12, 0, '^'], [18, 3, '_'], [24, 0, '^'], [36, 4, '_'], [42, 0, '^']]],
   ['u_mirror', 'Hazards', 'Laser mirrors', 'A mirror turns a laser beam sideways', 70, [[12, 0, 'l'], [12, 1, 'µ'], [22, 0, '#', 2], [30, 0, 'l'], [30, 3, 'µ'], [42, 3, '#']]],
   ['u_chase', 'Hazards', 'The chaser', 'The red wall chases you: do not slow down', 70, [[6, 0, '{'], [16, 0, '^'], [26, 0, '^^'], [36, 0, '^'], [46, 0, '}']]],
   // ---- items
@@ -47,7 +47,7 @@ const TUTOR_DATA = [
   ['u_orb', 'Items', 'Speed orbs', 'A speed orb makes you faster for a moment', 66, [[12, 0, ','], [20, 0, '^'], [30, 0, '^^'], [38, 0, ',']]],
   ['u_ramp', 'Items', 'Speed ramps', 'The longer you stay in a speed ramp, the faster you go', 70, [[12, 0, '|'.repeat(16)], [20, 0, '^'], [32, 0, '^^']]],
   ['u_phantom', 'Items', 'Phantom coins', 'A phantom coin only counts if you have not crashed yet', 60, [[14, 2, '\\'], [24, 0, '^'], [34, 2, '\\']]],
-  ['u_pulse', 'Items', 'Pulse coins', 'A pulse coin only counts while it glows', 60, [[14, 2, 'ç'], [16, 2, 'ç'], [30, 2, 'ç'], [31, 2, 'ç']]],
+  ['u_pulse', 'Items', 'Pulse coins', 'A pulse coin only counts while it glows', 60, [[14, 2, 'ç'], [14, 0, '^'], [16, 2, 'ç'], [30, 2, 'ç'], [30, 0, '^'], [31, 2, 'ç']]],
   ['u_orbit', 'Items', 'Orbit nodes', 'Jump, press near the node and hold to circle it; let go to fly off', 70, [[12, 3, 'œ'], [16, 3, '######'], [16, 0, '^^^^^^^^^']]],
   // ---- gates and world
   ['u_speed', 'Gates', 'Speed gates', 'Speed gates change how fast you run', 70, [[10, 0, '3'], [18, 0, '^'], [26, 0, '4'], [34, 0, '^^'], [42, 0, '1'], [48, 0, '^'], [54, 0, '2']]],
