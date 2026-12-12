@@ -11,16 +11,17 @@ const FLUT_G = 3000, FLUT_V = 620;                // flutter: every press is a s
 const FALL_DELAY = 0.35;                          // falling platforms drop this long after being touched
 const GLIDE_V = 90, GLIDE_LIFT = 420, GLIDE_G = 5000;   // glider: held = slow sink, each press = small lift
 const SLOW_T = 2;                                 // time crystal: slow motion for this long (counted in real time)
+const SLAM_V = 1300;                              // slam mode: a press in the air dives at this speed and breaks frail blocks
 const MAG_G = 9000;                               // magnet: pull toward the surface it sticks to
 const ICE_DELAY = 0.12, SPRING_T = 0.6, CANNON_V = 1300, CANNON_G = 2400, WIND_A = 1500;
 const CHASE_V = SPEED * 0.9, CHASE_GAP = 4 * T, CHASE_MAX = 6 * T, INV_T = 0.5;   // chaser: slower than normal speed, faster than slow
 const BPMS = [128, 138, 150, 132, 144, 160, 136, 152];      // per song, must match SONGS in game.js
 const SPEEDS = { 1: 0.8, 2: 1, 3: 1.25, 4: 1.5 };
-const MODES = { C: 'cube', S: 'ship', B: 'ball', W: 'wave', H: 'hopper', K: 'blink', F: 'flutter', P: 'glider', N: 'magnet' };
-const GATES = '1234CSBWHKFmMDdgGzZRrPNUVw(){}LXI';   // full-height gates, triggered by crossing them
+const MODES = { C: 'cube', S: 'ship', B: 'ball', W: 'wave', H: 'hopper', K: 'blink', F: 'flutter', P: 'glider', N: 'magnet', 5: 'slam', 7: 'rope' };
+const GATES = '1234CSBWHKFmMDdgGzZRrPNUVw(){}LXI57';   // full-height gates, triggered by crossing them
 const TRIGS = '%$';                               // invisible triggers: crossing them only emits an event
-const SOLIDS = '#=~fip[]Abye';
-const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT' + TRIGS + GATES;   // every character a level may contain
+const SOLIDS = '#=~fip[]Abye6';
+const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68' + TRIGS + GATES;   // every character a level may contain
 
 // Cell characters:  # block   ^ spike   v ceiling spike   s small spike   = moving platform   ~ blinking block
 //   f falling platform   x saw   l laser emitter (beam goes up to the next block)
@@ -30,9 +31,9 @@ const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT' + TRIGS + GATES;   // eve
 //   A/b beat blocks (A solid on even beats, b on odd)   @ shield   ! light, > t Y arrows right/up/down (decoration)
 //   % $ triggers: shake / flash event
 //   y hold block (solid while you press)   e release block (solid while you do not)   O/Q portal in / out (O sends you to the next Q to its right, speed kept)
-//   T time crystal (slows everything for 2 s)
+//   T time crystal (slows everything for 2 s)   6 frail block (a slam breaks it)   8 swing node (rope anchor)
 // Gates:  1-4 speed   C S B W H K F P N mode   m/M mini/normal   D/d dual/single   G/g gravity up/down
-//         z/Z zoom out/normal   R/r mirror on/off   U/V/w wind up/down/off   ( ) dark on/off   { } chaser on/off   L/X/I low / heavy / normal gravity
+//         z/Z zoom out/normal   R/r mirror on/off   U/V/w wind up/down/off   ( ) dark on/off   { } chaser on/off   L/X/I low / heavy / normal gravity   5 slam mode   7 rope mode
 
 const platOff = t => Math.sin(t * 2.2) * T;       // moving platforms: one tile up and down
 const blinkOn = t => Math.floor(t / 0.5) % 2 === 0;
@@ -73,7 +74,7 @@ function compile(L) {
   return L;                                        // optional L.texts [{i, j, text}] is kept untouched
 }
 
-const newBody = L => ({ y: FLOOR - SIZE, vy: 0, g: 1, ground: true, rot: 0, boost: 0, dash: false, on: '', wait: 0, stand: 0, fly: false });
+const newBody = L => ({ y: FLOOR - SIZE, vy: 0, g: 1, ground: true, rot: 0, boost: 0, dash: false, on: '', wait: 0, stand: 0, fly: false, slam: false, rope: null });
 // mods (all optional): mini, flip (start upside down), speed (+N speed steps), mirror (view only), zen (cannot die)
 function newState(L, mods) {
   mods = mods || {};
@@ -95,6 +96,7 @@ function isSolid(L, S, i, j) {
   if (c === '~') return blinkOn(S.t);
   if (c === 'f') { const t0 = S.fall[i * 32 + j]; return t0 === undefined || S.t - t0 <= FALL_DELAY; }
   if (c === '[' || c === ']') return !S.keys.includes(c === '[' ? 1 : 2);
+  if (c === '6') return !S.used.includes(i * 32 + j);
   if (c === 'y') return S.held;
   if (c === 'e') return !S.held;
   if (c === 'A' || c === 'b') return (beatOf(L, S.t) % 2 === 0) === (c === 'A');
@@ -108,7 +110,7 @@ function gate(S, c) {
   else if (c === '(' || c === ')') S.dark = c === '(';
   else if (c === '{') { if (S.chase === null) S.chase = S.x - CHASE_GAP; }
   else if (c === '}') S.chase = null;
-  else if (MODES[c]) { if (S.mode !== MODES[c]) { S.mode = MODES[c]; for (const b of S.b) { b.vy *= 0.5; b.boost = 0; b.dash = false; } } }
+  else if (MODES[c]) { if (S.mode !== MODES[c]) { S.mode = MODES[c]; for (const b of S.b) { b.vy *= 0.5; b.boost = 0; b.dash = false; b.slam = false; b.rope = null; } } }
   else if (c === 'm' || c === 'M') {
     const mini = c === 'm';
     if (mini !== S.mini) { const d = SIZE - MINI; for (const b of S.b) if (b.g > 0) b.y += mini ? d : -d; S.mini = mini; }
@@ -155,6 +157,28 @@ function stepBody(L, S, b, click) {
   else if (m === 'cube') {
     if (b.ground && S.held && (jk = groundJump(S, b))) { b.vy = -b.g * JUMP * jk; usedClick = true; S.ev.push('jump'); }
     b.vy += b.g * GRAV * gs * dt;
+  } else if (m === 'slam') {                        // cube that can dive: a press in the air drops fast and breaks frail blocks
+    if (b.ground && S.held && (jk = groundJump(S, b))) { b.vy = -b.g * JUMP * jk; usedClick = true; S.ev.push('jump'); }
+    else if (click && !b.ground && !b.slam) { b.vy = b.g * SLAM_V; b.slam = true; usedClick = true; S.ev.push('slam'); }
+    b.vy += b.g * GRAV * gs * dt;
+  } else if (m === 'rope') {                        // cube that can grab a rope in the air: swing on the arc, let go to fly
+    if (b.ground && S.held && (jk = groundJump(S, b))) { b.vy = -b.g * JUMP * jk; usedClick = true; S.ev.push('jump'); }
+    else if (click && !b.ground && !b.rope) {
+      const cx = S.x + s / 2, cy = b.y + s / 2;
+      let ax = cx + 2 * T, ay = L.ceil;                // the ceiling two tiles ahead, or a swing node (8) that is closer
+      for (let i = Math.floor(cx / T); i <= Math.floor((cx + 4 * T) / T); i++) {
+        const j = (L.cols[i] || '').indexOf('8'); if (j < 0) continue;
+        const nx = i * T + T / 2, ny = FLOOR - (j + 0.5) * T;
+        if (nx > cx + T / 2 && Math.hypot(nx - cx, ny - cy) < Math.hypot(ax - cx, ay - cy)) { ax = nx; ay = ny; }
+      }
+      b.rope = { ax, ay, len: Math.hypot(ax - cx, ay - cy), up: cy < ay ? -1 : 1 }; usedClick = true; S.ev.push('rope');
+    }
+    if (b.rope && S.held) {
+      const R = b.rope, dx = S.x + s / 2 - R.ax;
+      if (Math.abs(dx) >= R.len) b.rope = null;
+      else b.vy = (R.ay + R.up * Math.sqrt(R.len * R.len - dx * dx) - s / 2 - b.y) / dt;
+    } else b.rope = null;
+    if (!b.rope) b.vy += b.g * GRAV * gs * dt;
   } else if (m === 'glider') {
     let v = b.vy * b.g;
     if (click) { v = -GLIDE_LIFT * k; usedClick = true; S.ev.push('jump'); }
@@ -200,6 +224,7 @@ function stepBody(L, S, b, click) {
         if (!isSolid(L, S, i, j)) continue;
         if (c === '=') top += platOff(S.t);
         if (b.y + s <= top || b.y >= top + T) continue;
+        if (c === '6' && b.slam && b.vy > 0 && b.g > 0 && py + s <= top + TOL) { S.used.push(key); S.ev.push('smash'); continue; }
         let landed = true;
         if (m === 'wave') { S.dead = true; landed = false; }
         else if (b.vy >= 0 && py + s <= top + TOL && (b.g > 0 || free)) { b.y = top - s; b.vy = 0; b.ground = true; b.on = c; }
@@ -262,7 +287,8 @@ function stepBody(L, S, b, click) {
       for (const [j, k2] of ls) if (b.y < FLOOR - (j + 1) * T && b.y + s > FLOOR - k2 * T) S.dead = true;
   }
   if (b.fly && b.ground) b.fly = false;
-  if (m === 'cube') b.rot = b.ground || b.dash ? Math.round(b.rot / 90) * 90 : b.rot + 400 * b.g * dt;
+  if (b.ground) { b.slam = false; b.rope = null; }
+  if (m === 'cube' || m === 'slam' || m === 'rope') b.rot = b.ground || b.dash ? Math.round(b.rot / 90) * 90 : b.rot + 400 * b.g * dt;
   else if (m === 'ball') b.rot += 520 * b.g * dt;
   else b.rot = 0;
   return usedClick;
@@ -800,6 +826,13 @@ const EXTRA = {
       [34, 3, '*'], [38, 3, '^'], [42, 4, '*'], [46, 3, '^^'], [52, 3, '*'], [56, 3, '^'], [62, 2, '#'], [63, 2, '#'], [64, 0, '^^^^'], [75, 0, 'h'], [90, 0, '^'], [96, 0, '^^'],
       [110, 0, 'h'], [132, 0, 'E']],
       [{ i: 20, j: 5, text: 'Jump the pad for the high road' }]),
+    lvl('y5', 'Slam Dunk', 3, 4, 4, 5, 130, [[6, 0, '5'], [14, 0, '^'], [22, 0, '^^'], [30, 0, '#', 2], [31, 0, '#', 2], [32, 2, '66666666666'], [36, 0, '*'], [38, 3, '^^^^^^^'],
+      [52, 0, '^'], [62, 0, '#', 2], [63, 0, '#', 2], [64, 2, '666666666666'], [69, 0, '*'], [71, 3, '^^^^^^^^'], [90, 0, '^'], [96, 0, '^^'], [102, 0, '*'],
+      [110, 0, 'h'], [122, 0, 'E']],
+      [{ i: 8, j: 4, text: 'Press in the air to dive' }, { i: 28, j: 6, text: 'Smash through the cracked lid' }]),
+    lvl('y6', 'Swing Time', 4, 5, 5, 2, 130, [[6, 0, '7'], [10, 0, '#', 2], [11, 0, '#'], [12, 0, '^^^^^^^^^^^^^^'], [20, 5, '*'], [50, 0, '#', 2], [51, 0, '#', 2],
+      [56, 0, '^^^^^^^^^^'], [58, 5, '8'], [64, 0, '#', 2], [62, 4, '*'], [96, 0, '*'], [110, 0, 'h'], [122, 0, 'E']],
+      [{ i: 8, j: 4, text: 'Press in the air to grab the ceiling, hold to swing, let go to fly' }, { i: 46, j: 7, text: 'Round dots are swing posts' }]),
   ],
   tutorials: [
     lvl('t_cube', 'Cube Basics', 1, 0, 0, 0, 135, [[14, 0, '^'], [26, 0, '^'], [26, 2, '*'], [38, 0, '^^'], [50, 0, '######'], [53, 1, '###'], [54, 2, '*'],

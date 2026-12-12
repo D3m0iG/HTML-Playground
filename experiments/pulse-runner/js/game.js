@@ -446,8 +446,8 @@ function hueAt(L, x) {
 
 const GATE_LABEL = { 1: 'SLOW', 2: 'NORMAL', 3: 'FAST', 4: 'TURBO', C: 'CUBE', S: 'SHIP', B: 'BALL', W: 'WAVE', H: 'HOPPER', K: 'BLINK', F: 'FLUTTER',
   m: 'MINI', M: 'BIG', D: 'DUAL', d: 'SOLO', G: 'FLIP UP', g: 'FLIP DOWN', z: 'ZOOM OUT', Z: 'ZOOM IN', R: 'MIRROR', r: 'UNMIRROR',
-  P: 'GLIDER', N: 'MAGNET', U: 'WIND UP', V: 'WIND DOWN', w: 'WIND OFF', '(': 'DARK', ')': 'LIGHT', '{': 'CHASER', '}': 'CHASER OFF', L: 'LOW GRAV', X: 'HEAVY', I: 'GRAV NORMAL' };
-const gateHue = c => '1234'.includes(c) ? 28 : 'CSBWHKFPN'.includes(c) ? 130 : 'mM'.includes(c) ? 320 : 'Dd'.includes(c) ? 200 : 'zZRr'.includes(c) ? 280 :
+  P: 'GLIDER', N: 'MAGNET', U: 'WIND UP', V: 'WIND DOWN', w: 'WIND OFF', '(': 'DARK', ')': 'LIGHT', '{': 'CHASER', '}': 'CHASER OFF', L: 'LOW GRAV', X: 'HEAVY', I: 'GRAV NORMAL', 5: 'SLAM', 7: 'ROPE' };
+const gateHue = c => '1234'.includes(c) ? 28 : 'CSBWHKFPN57'.includes(c) ? 130 : 'mM'.includes(c) ? 320 : 'Dd'.includes(c) ? 200 : 'zZRr'.includes(c) ? 280 :
   'UVw'.includes(c) ? 170 : '()'.includes(c) ? 240 : '{}'.includes(c) ? 0 : 'LXI'.includes(c) ? 100 : 58;
 
 function drawBackground(bg, cam, hue, pulse, vw = W) {
@@ -597,6 +597,15 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
         glow(hsl(ph, 80), 14, 3);
         for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(cx, cy, 8 + k * 4 + pulse * 2, 21 - k * 3, 0, 0, 7); ctx.stroke(); }
         ctx.shadowBlur = 0; ctx.fillStyle = hsl(ph, 80, 0.5); ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+      } else if (c === '6') {                  // frail block: a cracked lid
+        const on = !S || isSolid(L, S, i, j);
+        if (on) {
+          ctx.translate(x, y); ctx.fillStyle = hsl(30, 14); ctx.fillRect(0, 0, T, T); glow(hsl(30, 55), 8); ctx.strokeRect(1, 1, T - 2, T - 2);
+          ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(10, 2); ctx.lineTo(20, 18); ctx.lineTo(14, 26); ctx.lineTo(26, 46); ctx.moveTo(20, 18); ctx.lineTo(36, 22); ctx.moveTo(38, 2); ctx.lineTo(30, 14); ctx.stroke();
+        }
+      } else if (c === '8') {                  // swing node: a post with a ring
+        ctx.globalAlpha = 0.9; glow(hsl(hue + 100, 75), 12, 3);
+        ctx.beginPath(); ctx.arc(cx, y + T / 2, 10 + pulse * 2, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, y + T / 2, 3, 0, 7); ctx.fillStyle = hsl(hue + 100, 75); ctx.fill();
       } else if (c === 'T') {                  // time crystal: a pale diamond with a clock hand
         const cy = y + T / 2 + Math.sin(t * 3) * 3;
         ctx.globalAlpha = S && S.used.includes(key) ? 0.15 : 1; glow(hsl(170, 75), 14, 3);
@@ -675,6 +684,12 @@ const drawIcon = s => paintCube(ctx, s, CHARS[save.char], save.frm, save.fce);
 function drawBody(b, S, hue, t) {
   const s = sizeOf(S), col = hsl(hue), m = S.mode;
   ctx.save(); ctx.translate(S.x + s / 2, b.y + s / 2);
+  if (b.rope) {                      // the rope and its anchor
+    ctx.save(); ctx.strokeStyle = hsl(hue, 80); ctx.lineWidth = 3; ctx.shadowBlur = 0;
+    const rx = b.rope.ax - (S.x + s / 2), ry = b.rope.ay - (b.y + s / 2);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rx, ry); ctx.stroke();
+    ctx.beginPath(); ctx.arc(rx, ry, 5, 0, 7); ctx.fillStyle = hsl(hue, 80); ctx.fill(); ctx.restore();
+  }
   ctx.fillStyle = '#0b0620'; glow(col, 12);
   if (b.dash || b.fly) {      // speed lines while dashing or flying from a cannon
     ctx.save(); ctx.globalAlpha = 0.6;
@@ -717,6 +732,14 @@ function drawBody(b, S, hue, t) {
       ctx.strokeStyle = hsl(0, 55); ctx.beginPath(); ctx.moveTo(-s * 0.55, s * 0.25); ctx.lineTo(-s * 0.55, 0); ctx.arc(0, 0, s * 0.55, Math.PI, 0); ctx.lineTo(s * 0.55, s * 0.25); ctx.stroke();
       ctx.strokeStyle = '#fff'; ctx.beginPath(); for (const d of [-1, 1]) { ctx.moveTo(d * s * 0.55, s * 0.25); ctx.lineTo(d * s * 0.55, s * 0.5); } ctx.stroke();
       ctx.restore(); drawIcon(s * 0.6);
+    } else if (m === 'slam') {       // two chevrons that point down, longer streaks while diving
+      ctx.save(); ctx.shadowBlur = 0; ctx.beginPath();
+      for (const o of [0, 9]) { ctx.moveTo(-9, s / 2 + 4 + o); ctx.lineTo(0, s / 2 + 12 + o); ctx.lineTo(9, s / 2 + 4 + o); }
+      if (b.slam) for (const d of [-14, 0, 14]) { ctx.moveTo(d, -s / 2 - 4); ctx.lineTo(d, -s / 2 - 26); }
+      ctx.stroke(); ctx.restore(); ctx.rotate(b.rot * Math.PI / 180); drawIcon(s);
+    } else if (m === 'rope') {       // a small hook on top
+      ctx.save(); ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(0, -s / 2 - 5, 5, Math.PI * 0.2, Math.PI * 1.8); ctx.stroke(); ctx.restore();
+      ctx.rotate(b.rot * Math.PI / 180); drawIcon(s);
     } else if (m === 'blink') {      // a diamond frame around the cube
       ctx.save(); ctx.rotate(Math.PI / 4); ctx.strokeRect(-s * 0.42, -s * 0.42, s * 0.84, s * 0.84); ctx.restore();
       drawIcon(s * 0.56);
@@ -998,11 +1021,11 @@ const TOOLS = [['#', 'Block'], ['^', 'Spike'], ['v', 'Ceiling spike'], ['s', 'Sm
   ['m', 'Mini'], ['M', 'Big'], ['D', 'Dual'], ['d', 'Solo'], ['z', 'Zoom out'], ['Z', 'Zoom in'], ['R', 'Mirror'], ['r', 'Unmirror'],
   ['h', 'Colour change'], ['c', 'Crystal'], ['E', 'Finish'], ['.', 'Erase'], ['sel', 'Select columns'],
   ['i', 'Ice block'], ['p', 'Spring block'], ['A', 'Beat block A'], ['b', 'Beat block B'], ['[', 'Door 1'], [']', 'Door 2'],
-  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
+  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['6', 'Frail block'], ['8', 'Swing node'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
   ['U', 'Wind up'], ['V', 'Wind down'], ['w', 'Wind off'], ['(', 'Dark on'], [')', 'Dark off'], ['{', 'Chaser on'], ['}', 'Chaser off'],
   ['!', 'Light'], ['>', 'Arrow right'], ['t', 'Arrow up'], ['Y', 'Arrow down'], ['%', 'Shake trigger'], ['$', 'Flash trigger'], ['txt', 'Text']];
 // palette tabs: which tools each tab shows; Erase, Select and Text are always shown
-const TOOL_CATS = [['Blocks', '#=~fipAbye[]'], ['Hazards', '^vsxl'], ['Jumps', 'jJoqau'], ['Items', '*kn@TOQ'], ['Modes', 'CSBWHKFPN'],
+const TOOL_CATS = [['Blocks', '#=~fipAbye6[]'], ['Hazards', '^vsxl'], ['Jumps', 'jJoqau'], ['Items', '*kn@TOQ8'], ['Modes', 'CSBWHKFPN57'],
   ['Gates', '1234mMDdGgzZRrUVw(){}LXI'], ['Decor', 'hc!>tYE'], ['Triggers', '%$']];
 const TOOL_ALWAYS = ['.', 'sel', 'txt'];
 const bare = L => ({ id: L.id, name: L.name, song: L.song || 0, bg: L.bg || 0, pal: L.pal || 0, rows: L.rows || 9, cols: L.cols.slice(),

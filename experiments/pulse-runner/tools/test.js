@@ -102,6 +102,10 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
   const base = newState(mk(40, []), {}); let tb = 0;
   while (!base.won && tb++ < 20000) step(mk(40, []), base, false);
   line(cs.won && tk > tb && cs.slow === 0, 'mechanic  time crystal slows the run for a while, then ends');
+  for (const [id, g] of [['y5', '5'], ['y6', '7']]) {          // the slam / rope levels need their mode: with a plain cube they cannot be finished
+    const L = EXTRA.lab.find(l => l.id === id), plain = compile({ ...L, cols: L.cols.map(c => c.replace(g, 'C')) });
+    line(solve(L).ok && !solve(plain, { maxNodes: 300000 }).ok, 'mechanic  ' + L.name + ' needs ' + (g === '5' ? 'slam' : 'rope') + ' mode (a cube alone cannot pass)');
+  }
   for (const L of EXTRA.lab) line(sim.clone(newState(L, {})).gs === 1 && solve(L, { allCoins: true, maxNodes: 600000 }).ok, 'lab level ' + L.id + ' ' + L.name + ' finishes with every coin');
   const tx = compile({ cols: ['', 'E'], texts: [{ i: 0, j: 2, text: 'hi' }] });
   line(tx.texts.length === 1 && rate(LEVELS[0]) === rate(LEVELS[0]), 'mechanic  texts kept by compile, rate is deterministic');
