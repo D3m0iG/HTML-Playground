@@ -139,6 +139,7 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
     for (let k = 0; k < r.path.length * 6 && !S.won && !S.dead; k++) step(L, S, r.path[Math.floor(k / 6)] === '1');
     line(S.won && S.gz.length > 0 && new Set(S.gz).size === S.gz.length, 'mechanic  near misses are counted once per spike (' + S.gz.length + ' on level 1)');
   }
+  line(solve(mk(40, [[1, 0, 'þ'], [20, 0, '#', 2]]), { maxNodes: 600000 }).ok, 'mechanic  solver keeps pogo charge states apart (a 2-high block in pogo mode is solvable)');
   const sd1 = sim.seedLevel('pulse', 3), sd2 = sim.seedLevel('pulse', 3), sd3 = sim.seedLevel('other', 3);
   line(!!sd1 && JSON.stringify(sd1.cols) === JSON.stringify(sd2.cols) && JSON.stringify(sd1.cols) !== JSON.stringify(sd3.cols) && sd1.coinsTotal === 3 && solve(sd1, {}).ok,
     'mechanic  seed levels are repeatable, differ per seed, have 3 coins and finish');

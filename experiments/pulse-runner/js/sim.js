@@ -443,7 +443,7 @@ function solve(L, { maxNodes = 600000, allCoins = false, coin, mods, start, toX 
       far = Math.max(far, N.x);
       const key = Math.round(N.x) + '|' + (N.held ? 1 : 0) + (N.click ? 1 : 0) + N.mode + got(N) +
         N.keys.join('') + (N.shield ? 'S' : '') + (N.inv > 0 ? Math.round(N.inv * 40) : '') + (N.slow > 0 ? 'T' + Math.ceil(N.slow * 20) : '') + N.gs + (N.sw ? 'W' : '') + (N.zs > 0 ? 'Z' + Math.round(N.zs * 10) : '') + (N.kt > 0 ? 'K' + Math.ceil(N.kt) : '') + (N.bst > 0 ? 'O' + Math.ceil(N.bst * 20) : '') +
-        N.b.map(b => '|' + Math.round(b.y / 2) + ',' + Math.round(b.vy / 20) + ',' + b.g + (b.ground ? 'g' : '') + (b.dash ? 'd' : '') + (b.slam ? 'm' : '') + (b.rope ? 'R' + Math.round(b.rope.ax) + '_' + Math.round(b.rope.ay) : '') + (b.boost > 0 ? Math.round(b.boost * 40) : '') +
+        N.b.map(b => '|' + Math.round(b.y / 2) + ',' + Math.round(b.vy / 20) + ',' + b.g + (b.ground ? 'g' : '') + (b.dash ? 'd' : '') + (b.ch > 0 ? 'c' + Math.round(b.ch * 20) : '') + (b.hk ? 'H' + Math.round(b.hk.ax) : '') + (b.slam ? 'm' : '') + (b.rope ? 'R' + Math.round(b.rope.ax) + '_' + Math.round(b.rope.ay) : '') + (b.boost > 0 ? Math.round(b.boost * 40) : '') +
           (b.fly ? 'F' : '') + (b.wait ? Math.round(b.wait * 240) : '') + (b.on === 'p' ? Math.round(Math.min(b.stand, SPRING_T) * 20) : '')).join('');
       if (seen.has(key)) continue;
       seen.add(key); stack.push(N);

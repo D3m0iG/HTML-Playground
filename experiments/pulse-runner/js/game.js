@@ -982,6 +982,7 @@ function drawPlay() {
   ctx.fillStyle = '#fff'; ctx.fillText(pct() + '%', 670, 30);
   if (L.coinsTotal) { ctx.fillStyle = hsl(45, 65); ctx.fillText('COINS ' + S.coins.length + '/' + L.coinsTotal, 730, 30); }
   if (S.gz.length) { ctx.fillStyle = hsl(300, 70); ctx.fillText('STYLE ' + S.gz.length, 730, 50); }
+  if (S.kt > 0) { ctx.fillStyle = hsl(60, 75); ctx.fillText('KEY ' + S.kt.toFixed(1) + ' s', 730, 70); }
   const m = g.opts.mode, mods = g.opts.mods || {}, line2 = [m === 'tt' ? 'TIME ' + fmtTime(g.clock) : m === 'one' ? 'LEVEL ' + (g.opts.run.i + 1) + ' / ' + g.opts.run.ids.length :
     m === 'wt' ? 'TRIAL ' + (g.opts.run.i + 1) + ' / ' + g.opts.run.ids.length + '  ' + fmtTime(g.opts.run.total + g.clock) :
     m === 'endless' ? 'DISTANCE ' + endlessDist() + '  BEST ' + save.endBest : m === 'daily' ? 'DAILY ' + g.opts.date + '  STREAK ' + save.daily.streak : '',
@@ -1219,10 +1220,10 @@ function setCell(L, i, j, c) {
 }
 // undo snapshots hold the columns and the texts; any edit forgets the difficulty rating (CHECK computes it again)
 const edShot = () => ({ c: ED.L.cols.slice(), t: (ED.L.texts || []).map(o => ({ ...o })) });
-function edSnap() { ED.undo.push(edShot()); if (ED.undo.length > 100) ED.undo.shift(); ED.redo = []; delete ED.L.rating; }
+function edSnap() { ED.hint = null; ED.undo.push(edShot()); if (ED.undo.length > 100) ED.undo.shift(); ED.redo = []; delete ED.L.rating; }
 function edSwap(from, to) {
   if (!from.length) return edMsg('Nothing to ' + (from === ED.undo ? 'undo' : 'redo') + '.');
-  to.push(edShot()); const s = from.pop(); ED.L.cols = s.c; ED.L.texts = s.t; delete ED.L.rating; compile(ED.L);
+  ED.hint = null; to.push(edShot()); const s = from.pop(); ED.L.cols = s.c; ED.L.texts = s.t; delete ED.L.rating; compile(ED.L);
 }
 // text tool: one text per cell; empty text deletes it. Max 30 texts of 60 characters (cleanLevel enforces the same on import).
 function edText(i, j) {
