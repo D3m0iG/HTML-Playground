@@ -187,6 +187,8 @@ const SFX = {
   shieldbreak: () => { noise(busS, 0.18, 0.2); tone(busS, 1000, 0.25, 'sine', 0.14, 180); },
   cannon: () => { noise(busS, 0.22, 0.28); tone(busS, 130, 0.3, 'sawtooth', 0.16, 50); },
   snap: () => tone(busS, 520, 0.08, 'square', 0.08, 260),
+  phase: () => { tone(busS, 110, 0.5, 'sawtooth', 0.16, 55); tone(busS, 220, 0.4, 'square', 0.08, 880, 0.15); },
+  tear: () => tone(busS, 900, 0.15, 'sawtooth', 0.12, 120),
   graze: () => tone(busS, 1500, 0.05, 'square', 0.05),
   switch: () => tone(busS, 500, 0.1, 'square', 0.12, 250),
   orb: () => tone(busS, 600, 0.2, 'triangle', 0.14, 1200),
@@ -293,6 +295,7 @@ function fxEvent(e, S, p) {
   else if (e === 'shield') at(190, 16, 200);
   else if (e === 'shieldbreak') { at(190, 24, 340); if (save.fx) p.shake = Math.max(p.shake, 0.15); }
   else if (e === 'cannon') at(28, 18, 300);
+  else if (e === 'phase') { at(0, 24, 320); if (save.fx) { p.shake = Math.max(p.shake, 0.3); p.flash = 0.35; } if (p === G) { const nb = bossPhases(G.L); toast(S.ph < nb ? 'Boss phase ' + S.ph : 'Boss beaten!'); } }
   else if (e === 'shake' && save.fx) p.shake = 0.4;          // reduced effects: no shake and no flash
   else if (e === 'flash' && save.fx) p.flash = 0.55;
 }
@@ -506,10 +509,15 @@ function hueAt(L, x) {
   return h;
 }
 
+// water cells, and pieces that sit inside a body of water (so the water does not show holes around them)
+const wetAt = (L, i, j) => { const at = (a, b) => (L.cols[a] || '')[b], c = at(i, j);
+  return c === 'æ' || (!!c && c !== '.' && !SOLIDS.includes(c) && !GATES.includes(c) && (at(i, j + 1) === 'æ' || at(i, j - 1) === 'æ' || (at(i - 1, j) === 'æ' && at(i + 1, j) === 'æ'))); };
+// a boss level: phase gates (ß); the last one means the boss is beaten, so a level with n of them has n - 1 phases
+const bossPhases = L => L.nbo !== undefined ? L.nbo : (L.nbo = Object.values(L.gates || {}).reduce((n, g) => n + g.filter(c => c === 'ß').length, 0));
 const GATE_LABEL = { 1: 'SLOW', 2: 'NORMAL', 3: 'FAST', 4: 'TURBO', C: 'CUBE', S: 'SHIP', B: 'BALL', W: 'WAVE', H: 'HOPPER', K: 'BLINK', F: 'FLUTTER',
   m: 'MINI', M: 'BIG', D: 'DUAL', d: 'SOLO', G: 'FLIP UP', g: 'FLIP DOWN', z: 'ZOOM OUT', Z: 'ZOOM IN', R: 'MIRROR', r: 'UNMIRROR',
-  P: 'GLIDER', N: 'MAGNET', U: 'WIND UP', V: 'WIND DOWN', w: 'WIND OFF', '(': 'DARK', ')': 'LIGHT', '{': 'CHASER', '}': 'CHASER OFF', L: 'LOW GRAV', X: 'HEAVY', I: 'GRAV NORMAL', 5: 'SLAM', 7: 'ROPE', '<': 'BOUNCE', '/': 'DRIFT', 'þ': 'POGO', 'ð': 'HOOK' };
-const gateHue = c => '1234'.includes(c) ? 28 : 'CSBWHKFPN57</þð'.includes(c) ? 130 : 'mM'.includes(c) ? 320 : 'Dd'.includes(c) ? 200 : 'zZRr'.includes(c) ? 280 :
+  P: 'GLIDER', N: 'MAGNET', U: 'WIND UP', V: 'WIND DOWN', w: 'WIND OFF', '(': 'DARK', ')': 'LIGHT', '{': 'CHASER', '}': 'CHASER OFF', L: 'LOW GRAV', X: 'HEAVY', I: 'GRAV NORMAL', 5: 'SLAM', 7: 'ROPE', '<': 'BOUNCE', '/': 'DRIFT', 'þ': 'POGO', 'ð': 'HOOK', 'ß': 'BOSS PHASE', 'ł': 'ELASTIC', 'ŝ': 'SHADOW' };
+const gateHue = c => '1234'.includes(c) ? 28 : 'CSBWHKFPN57</þð'.includes(c) ? 130 : 'mM'.includes(c) ? 320 : 'Ddłŝ'.includes(c) ? 200 : c === 'ß' ? 0 : 'zZRr'.includes(c) ? 280 :
   'UVw'.includes(c) ? 170 : '()'.includes(c) ? 240 : '{}'.includes(c) ? 0 : 'LXI'.includes(c) ? 100 : 58;
 
 function drawBackground(bg, cam, hue, pulse, vw = W) {
@@ -548,12 +556,13 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
   ctx.restore();
 
   for (let i = Math.max(0, Math.floor(v.x / T) - 6); i <= Math.floor((v.x + v.w) / T) + 2; i++) {
-    const col = L.cols[i]; if (!col) continue;
+    const col = L.cols[i] || ''; if (!col && !L.hb[i]) continue;      // an empty column may still carry a mirrored beam
     const x = i * T;
     for (let j = 0; j < col.length; j++) {
       const c = col[j]; if (c === '.') continue;
       let y = FLOOR - (j + 1) * T; const key = i * 32 + j, cx = x + T / 2;
       ctx.save();
+      if (c !== 'æ' && wetAt(L, i, j)) { ctx.fillStyle = 'rgba(40, 120, 255, .28)'; ctx.fillRect(x, y, T, T); }     // a spike or coin under water
       if (c === '#' || c === '=' || c === '~' || c === 'f') {
         let dx = 0;
         if (c === '=') y += platOff(t);
@@ -700,6 +709,19 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
       } else if (c === '?') {                  // climbing wall: a block with grip ridges
         ctx.translate(x, y); ctx.fillStyle = hsl(hue, 10); ctx.fillRect(0, 0, T, T); glow(hsl(hue + 40, 60), 8); ctx.strokeRect(1, 1, T - 2, T - 2);
         ctx.shadowBlur = 0; ctx.beginPath(); for (let k = 10; k < T; k += 10) { ctx.moveTo(4, k); ctx.lineTo(T - 4, k - 5); } ctx.stroke();
+      } else if (c === 'ø') {                  // wall-jump block: a block with upward chevrons on its face
+        ctx.translate(x, y); ctx.fillStyle = hsl(hue, 10); ctx.fillRect(0, 0, T, T); glow(hsl(160, 65), 8); ctx.strokeRect(1, 1, T - 2, T - 2);
+        ctx.shadowBlur = 0; ctx.beginPath(); for (const k of [16, 32]) { ctx.moveTo(10, k + 6); ctx.lineTo(T / 2, k - 6); ctx.lineTo(T - 10, k + 6); } ctx.stroke();
+      } else if (c === 'µ') {                  // laser mirror: a slanted glass plate on a pin
+        ctx.globalAlpha = 0.95; glow(hsl(0, 70), 10, 4); ctx.strokeStyle = '#e8f6ff';
+        ctx.beginPath(); ctx.moveTo(x + 8, y + T - 8); ctx.lineTo(x + T - 8, y + 8); ctx.stroke();
+        ctx.lineWidth = 2; ctx.strokeStyle = hsl(0, 70); ctx.beginPath(); ctx.arc(cx, y + T / 2, 4, 0, 7); ctx.stroke();
+      } else if (c === 'æ') {                  // water: a see-through blue cell, with a moving surface line on the top cell
+        ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(40, 120, 255, .28)'; ctx.fillRect(x, y, T, T);
+        if (!wetAt(L, i, j + 1)) {
+          ctx.strokeStyle = 'rgba(150, 210, 255, .85)'; ctx.lineWidth = 2; ctx.beginPath();
+          for (let k = 0; k <= T; k += 6) ctx.lineTo(x + k, y + 3 + Math.sin((x + k) / 14 + t * 3) * 2); ctx.stroke();
+        }
       } else if (c === '\\') {                 // phantom coin: a see-through coin that is only real while you have not crashed
         const real = !S || S.flaw, w = 16 * Math.abs(Math.cos(t * 3));
         if (!(S && S.coins.includes(key))) {
@@ -782,6 +804,15 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
         if (cb) { ctx.shadowBlur = 0; ctx.strokeStyle = '#000'; ctx.lineWidth = 8; ctx.setLineDash([5, 7]); ctx.beginPath(); ctx.moveTo(x + 24, y0); ctx.lineTo(x + 24, y1); ctx.stroke(); }
       }
       else { ctx.strokeStyle = hsl(0, 60, 0.35); ctx.setLineDash([4, 8]); ctx.beginPath(); ctx.moveTo(x + 24, y0); ctx.lineTo(x + 24, y1); ctx.stroke(); }
+      ctx.restore();
+    }
+    for (const [k, src] of L.hb[i] || []) {          // beams turned sideways by a mirror
+      const yc = FLOOR - (k + 0.5) * T, x0 = src === i - 1 ? x - T / 2 : x;
+      ctx.save();
+      if (laserOn(t, src)) {
+        ctx.fillStyle = hsl(0, 75); ctx.shadowColor = hsl(0, 60); ctx.shadowBlur = 16; ctx.fillRect(x0, yc - 4, x + T - x0, 8);
+        if (cb) { ctx.shadowBlur = 0; ctx.strokeStyle = '#000'; ctx.lineWidth = 8; ctx.setLineDash([5, 7]); ctx.beginPath(); ctx.moveTo(x0, yc); ctx.lineTo(x + T, yc); ctx.stroke(); }
+      } else { ctx.strokeStyle = hsl(0, 60, 0.35); ctx.setLineDash([4, 8]); ctx.beginPath(); ctx.moveTo(x0, yc); ctx.lineTo(x + T, yc); ctx.stroke(); }
       ctx.restore();
     }
   }
@@ -916,7 +947,14 @@ function drawScene(g, vw, dead) {
     g.gh.b.forEach(b => drawBody(b, g.gh, save.hue + 120, g.gh.t));
     ctx.restore();
   }
+  if (!dead && S.teth && S.b.length > 1) {      // elastic link: a zigzag cord, red when it is close to snapping
+    const a = S.b[0], c2 = S.b[1], d = Math.abs(c2.y - a.y), x0 = S.x + s / 2, n = 10;
+    ctx.save(); glow(d > ELAS_SNAP * 0.8 ? hsl(0, 75) : hsl(200, 70), 10, 3); ctx.beginPath();
+    for (let q = 0; q <= n; q++) ctx.lineTo(x0 + (q % 2 ? 8 : -8) * (q && q < n ? Math.max(0.2, 1 - d / ELAS_SNAP) : 0), a.y + s / 2 + (c2.y - a.y) * q / n);
+    ctx.stroke(); ctx.restore();
+  }
   if (!dead) S.b.forEach((b, k) => {
+    if (b.sh) { ctx.save(); ctx.globalAlpha = 0.55; drawBody(b, S, 260, S.t); ctx.restore(); return; }     // the shadow: a dim violet copy
     const bh = (g.hue === undefined ? save.hue : g.hue) + k * 180, tr = g.trail[k], always = S.mode === 'ship' || S.mode === 'wave';
     if ((always || save.trail === 1 || save.trail === 3) && tr.length > 1) {
       ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = S.mode === 'wave' ? 6 : 3;
@@ -940,6 +978,16 @@ function drawScene(g, vw, dead) {
     else { ctx.fillStyle = hsl(p.hue, p.hue ? 65 : 100, a); ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
   }
   ctx.restore();
+
+  const nb = bossPhases(L);
+  if (nb && S.ph > 0 && S.ph < nb) {      // the boss: a big eye at the right edge that watches you; its colour is the phase
+    const eh = [0, 30, 280, 160][(S.ph - 1) % 4], ex = W - 110, ey = 150 + Math.sin(S.t * 1.7) * 30, look = Math.max(-1, Math.min(1, (S.b[0].y - 300) / 200));
+    ctx.save(); ctx.globalAlpha = 0.85; glow(hsl(eh, 75), 24, 4); ctx.fillStyle = 'rgba(11, 5, 36, .85)';
+    ctx.beginPath(); ctx.ellipse(ex, ey, 70, 44, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = hsl(eh, 70); ctx.beginPath(); ctx.arc(ex - 22, ey + look * 18, 20 + (save.fx ? Math.sin(S.t * 6) * 3 : 0), 0, 7); ctx.fill();
+    ctx.fillStyle = '#0b0524'; ctx.beginPath(); ctx.arc(ex - 26, ey + look * 18, 8, 0, 7); ctx.fill();
+    ctx.restore();
+  }
 
   if (S.wind) {           // wind zone: streaks drifting the way the wind pushes (slower with reduced effects)
     ctx.save(); ctx.strokeStyle = 'rgba(220, 240, 255, .5)'; ctx.lineWidth = 2.5; ctx.beginPath();
@@ -983,6 +1031,7 @@ function drawPlay() {
   if (L.coinsTotal) { ctx.fillStyle = hsl(45, 65); ctx.fillText('COINS ' + S.coins.length + '/' + L.coinsTotal, 730, 30); }
   if (S.gz.length) { ctx.fillStyle = hsl(300, 70); ctx.fillText('STYLE ' + S.gz.length, 730, 50); }
   if (S.kt > 0) { ctx.fillStyle = hsl(60, 75); ctx.fillText('KEY ' + S.kt.toFixed(1) + ' s', 730, 70); }
+  { const nb = bossPhases(L); if (nb && S.ph > 0) { ctx.fillStyle = hsl(0, 75); ctx.fillText(S.ph < nb ? 'BOSS PHASE ' + S.ph + ' / ' + (nb - 1) : 'BOSS DOWN', 16, 70); } }
   const m = g.opts.mode, mods = g.opts.mods || {}, line2 = [m === 'tt' ? 'TIME ' + fmtTime(g.clock) : m === 'one' ? 'LEVEL ' + (g.opts.run.i + 1) + ' / ' + g.opts.run.ids.length :
     m === 'wt' ? 'TRIAL ' + (g.opts.run.i + 1) + ' / ' + g.opts.run.ids.length + '  ' + fmtTime(g.opts.run.total + g.clock) :
     m === 'endless' ? 'DISTANCE ' + endlessDist() + '  BEST ' + save.endBest : m === 'daily' ? 'DAILY ' + g.opts.date + '  STREAK ' + save.daily.streak : '',
@@ -1163,12 +1212,12 @@ const TOOLS = [['#', 'Block'], ['^', 'Spike'], ['v', 'Ceiling spike'], ['s', 'Sm
   ['m', 'Mini'], ['M', 'Big'], ['D', 'Dual'], ['d', 'Solo'], ['z', 'Zoom out'], ['Z', 'Zoom in'], ['R', 'Mirror'], ['r', 'Unmirror'],
   ['h', 'Colour change'], ['c', 'Crystal'], ['E', 'Finish'], ['.', 'Erase'], ['sel', 'Select columns'],
   ['i', 'Ice block'], ['p', 'Spring block'], ['A', 'Beat block A'], ['b', 'Beat block B'], ['[', 'Door 1'], [']', 'Door 2'],
-  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['&', 'Portal exit B'], ['|', 'Speed ramp'], ['`', 'Timed key'], ['ç', 'Pulse coin'], ['þ', 'Pogo'], ['ð', 'Hook'], ['"', 'Press-beat wall'], ["'", 'Release-beat wall'], ['?', 'Climbing wall'], ['\\', 'Phantom coin'], ['+', 'Belt forward'], ['-', 'Belt back'], ['0', 'Switch'], ['9', 'Barrier'], [':', 'Bridge'], [';', 'Patrol ball'], [',', 'Speed orb'], ['_', 'Rotating laser'], ['<', 'Bounce'], ['/', 'Drift'], ['6', 'Frail block'], ['8', 'Swing node'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
+  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['&', 'Portal exit B'], ['|', 'Speed ramp'], ['`', 'Timed key'], ['ç', 'Pulse coin'], ['þ', 'Pogo'], ['ð', 'Hook'], ['"', 'Press-beat wall'], ["'", 'Release-beat wall'], ['?', 'Climbing wall'], ['\\', 'Phantom coin'], ['+', 'Belt forward'], ['-', 'Belt back'], ['0', 'Switch'], ['9', 'Barrier'], [':', 'Bridge'], [';', 'Patrol ball'], [',', 'Speed orb'], ['_', 'Rotating laser'], ['<', 'Bounce'], ['/', 'Drift'], ['6', 'Frail block'], ['8', 'Swing node'], ['ø', 'Wall-jump block'], ['µ', 'Laser mirror'], ['æ', 'Water'], ['ß', 'Boss phase'], ['ł', 'Elastic link'], ['ŝ', 'Shadow'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
   ['U', 'Wind up'], ['V', 'Wind down'], ['w', 'Wind off'], ['(', 'Dark on'], [')', 'Dark off'], ['{', 'Chaser on'], ['}', 'Chaser off'],
   ['!', 'Light'], ['>', 'Arrow right'], ['t', 'Arrow up'], ['Y', 'Arrow down'], ['%', 'Shake trigger'], ['$', 'Flash trigger'], ['txt', 'Text']];
 // palette tabs: which tools each tab shows; Erase, Select and Text are always shown
-const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:?"\'[]'], ['Hazards', '^vsxl;_'], ['Jumps', 'jJoqau'], ['Items', '*\\çkn`@TOQ&8,0|'], ['Modes', 'CSBWHKFPN57</þð'],
-  ['Gates', '1234mMDdGgzZRrUVw(){}LXI'], ['Decor', 'hc!>tYE'], ['Triggers', '%$']];
+const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:?"\'[]øæ'], ['Hazards', '^vsxl;_µ'], ['Jumps', 'jJoqau'], ['Items', '*\\çkn`@TOQ&8,0|'], ['Modes', 'CSBWHKFPN57</þð'],
+  ['Gates', '1234mMDdGgzZRrUVw(){}LXIßłŝ'], ['Decor', 'hc!>tYE'], ['Triggers', '%$']];
 const TOOL_ALWAYS = ['.', 'sel', 'txt'];
 const bare = L => ({ id: L.id, name: L.name, song: L.song || 0, bg: L.bg || 0, pal: L.pal || 0, rows: L.rows || 9, cols: L.cols.slice(), bpm: L.bpm || undefined,
   texts: L.texts && L.texts.length ? L.texts.map(o => ({ i: o.i, j: o.j, text: o.text })) : undefined, rating: L.rating });

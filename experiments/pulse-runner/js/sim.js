@@ -408,7 +408,7 @@ function step(L, S, held) {
   if (used) S.click = false;
   if (S.teth && n > 1) {                   // elastic link: past its rest length the two bodies pull toward each other
     const [a, c] = S.b, d = c.y - a.y, over = Math.abs(d) - ELAS_L;
-    if (Math.abs(d) > ELAS_SNAP) { S.dead = true; S.ev.push('snap'); }
+    if (Math.abs(d) > ELAS_SNAP) { S.dead = true; S.ev.push('tear'); }
     else if (over > 0) { const f = Math.sign(d) * ELAS_K * over * dt; if (!a.sh && !a.ground) a.vy += f; if (!c.sh && !c.ground) c.vy -= f; }
   }
   S.zs = S.zin ? Math.min(1, S.zs + dt / ZONE_UP) : Math.max(0, S.zs - dt / ZONE_DOWN);
