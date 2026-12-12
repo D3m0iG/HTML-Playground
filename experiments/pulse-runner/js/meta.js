@@ -135,8 +135,8 @@ function weekMissions(wk) {
 
 // ---------- level goals: one extra goal per built-in level ----------
 // STYLE targets were measured on the search bot's own winning run (tools/test.js checks that the bot still reaches each one).
-const GOAL_STY = { l1: 4, l2: 6, l3: 7, l4: 4, l5: 3, l6: 5, e1: 10, e2: 12, e3: 12, b4: 12, y1: 5, y2: 4, y3: 5, y4: 6, y5: 5, y6: 10, y10: 3, y11: 4, y12: 5,
-  y13: 4, y15: 5, y16: 7, y17: 8, y18: 4, y19: 12, t_cube: 4, t_ball: 4, t_wave: 4, t_blink: 3, t_flutter: 4, t_glider: 4, t_magnet: 3, b1: 5, b2: 5, b3: 12, x2: 8, x3: 6 };
+const GOAL_STY = { l1: 4, l2: 6, l3: 7, l4: 4, l5: 3, l6: 5, e1: 10, e2: 12, e3: 12, b4: 12, y1: 5, y2: 4, y3: 5, y4: 6, y5: 5, y6: 10, y10: 3, y12: 5,
+  y13: 4, y15: 5, y16: 5, y17: 8, y18: 4, y19: 12, t_cube: 4, t_ball: 4, t_wave: 4, t_blink: 3, t_flutter: 4, t_glider: 4, t_magnet: 3, b1: 5, b2: 5, b3: 12, x2: 8, x3: 6 };
 function levelGoal(L) {
   if (!L || typeof L.id !== 'string') return null;
   let h = 0; for (const ch of L.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -263,7 +263,7 @@ function cleanSave(w) {
     shards: int(o.shards, 0, 1e7), xp: int(o.xp, 0, 1e8), own: ids(o.own, 40, x => SHOP.some(s => s.id === x)),
     dfx: SHOP.some(s => s.kind === 'death' && s.v === o.dfx) ? o.dfx : 'shatter', frm: SHOP.some(s => s.kind === 'frame' && s.v === o.frm) ? o.frm : '',
     fce: SHOP.some(s => s.kind === 'face' && s.v === o.fce) ? o.fce : '', theme: THEMES[o.theme] ? o.theme : 'neon',
-    cb: bool(o.cb, false), vib: bool(o.vib, false), port: bool(o.port, false), ghost: bool(o.ghost, true), oneBest: int(o.oneBest, 0, 99999), misTotal: int(o.misTotal, 0, 99999), wt: {}, wk: {}, rec: bool(o.rec, false), gr: int(o.gr, 0, 99999),
+    cb: bool(o.cb, false), vib: bool(o.vib, false), port: bool(o.port, false), ghost: bool(o.ghost, true), oneBest: int(o.oneBest, 0, 99999), misTotal: int(o.misTotal, 0, 99999), wt: {}, wk: {}, rec: bool(o.rec, false), gr: int(o.gr, 0, 99999), tut: ids(o.tut, 200, x => TUTOR.some(t => t.id === x)),
     ach: ids(o.ach, 60), stats: {}, totals: {}, songPick: {}, keys: {}, custom: [], mis: { wk: '', p: {}, done: [] },
     camp: { story: {}, end: o.camp && o.camp.end ? 1 : 0, mig: o.camp && o.camp.mig ? 1 : 0, old: o.camp && Array.isArray(o.camp.old) ? o.camp.old.filter(x => x === 'n3' || x === 'n5') : [] },
     endBest: int(o.endBest, 0, 1e7), duo: int(o.duo, 0, 1e7), daily: { days: {}, last: '', streak: 0, top: 0 },

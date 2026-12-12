@@ -437,6 +437,24 @@ function chDecode(code) {
     return { L, g: o.g, s: o.s };
   } catch (e) { return null; }
 }
+// tutorial mode: one short lesson per mechanic, grouped; WATCH lets the search bot show how it is done
+function showTutorials() {
+  screen = 'menu'; G = null; hud('');
+  const groups = TUTOR_GROUPS.map(gn => `<h3>${esc(gn)}</h3><div class="row">${TUTOR.map((t, k) => t.group !== gn ? '' :
+    `<div class="card tut"><b>${save.tut.includes(t.id) ? '&#10003; ' : ''}${esc(t.name)}</b><small>${esc(t.tip)}</small>
+      <div class="row"><button data-a="tutPlay" data-i="${k}" aria-label="Play the lesson ${esc(t.name)}">PLAY</button><button class="alt" data-a="tutWatch" data-i="${k}" aria-label="Watch the bot play ${esc(t.name)}">WATCH</button></div></div>`).join('')}</div>`).join('');
+  const first = TUTOR.findIndex(t => !save.tut.includes(t.id));
+  ui(`<h2>TUTORIAL MODE</h2><p>${save.tut.length} / ${TUTOR.length} mechanics learned. Each lesson is short and saves nothing but its tick; crash as often as you like.</p>
+    <div class="row">${first >= 0 ? `<button data-a="tutPlay" data-i="${first}" autofocus>CONTINUE: ${esc(TUTOR[first].name)}</button>` : ''}<button class="alt" data-a="menu" ${first >= 0 ? '' : 'autofocus'}>BACK</button></div>
+    ${groups}<button class="alt" data-a="menu">BACK</button>`);
+}
+function tutStart(k, watch) {
+  const t = TUTOR[Math.floor(+k)]; if (!t) return;
+  let bot;
+  if (watch) { const r = solve(t.L, { maxNodes: 400000 }); if (!r.ok) return toast('The bot could not find a way this time'); bot = r.path; }
+  startLevel(t.L, false, 'tut', { tut: TUTOR.indexOf(t), bot });
+  tq.length = 0; toast(watch ? 'Watch: ' + t.tip : t.tip);
+}
 // ghost race: paste up to 4 challenge links for the same level (and add your own best run) and race all of them at once
 function showRace() {
   screen = 'menu'; G = null; hud('');
@@ -482,7 +500,7 @@ const SCREEN_ACTIONS = {
     const lb = document.getElementById('loopBtn'); if (lb) { lb.textContent = 'LOOP 0'; lb.setAttribute('aria-pressed', 'true'); }
     toast('Looping the part where you crash most. Press LOOP to stop');
   },
-  race: showRace, raceGo, records: showRecords, chPlay() { if (pendingCh) startLevel(pendingCh.L, false, 'challenge', { ghost: pendingCh.g, ghostSteps: pendingCh.s }); },
+  tutorials: showTutorials, tutPlay(k) { tutStart(k, false); }, tutWatch(k) { tutStart(k, true); }, race: showRace, raceGo, records: showRecords, chPlay() { if (pendingCh) startLevel(pendingCh.L, false, 'challenge', { ghost: pendingCh.g, ghostSteps: pendingCh.s }); },
   chLink(id) {
     const s = peek(id); if (!levelById(id) || typeof s.ghost !== 'string' || !s.gs) return;
     const url = location.href.split('#')[0] + '#ch=' + chEncode({ l: id, g: s.ghost, s: s.gs }), long = url.length > 2000;

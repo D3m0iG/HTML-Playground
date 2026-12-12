@@ -205,6 +205,16 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
     const b1 = runB(mk(50, [[8, 0, '¤'], [18, 0, '^']]), () => false), b2 = runB(mk(50, [[8, 0, '¤'], [18, 0, '#']]), () => false), b0 = runB(mk(50, [[18, 0, '^']]), () => false);
     line(b1.won && b1.bxn === 1 && b2.dead && b0.dead, 'mechanic  a pushed box fills the first spike, and pins you against a wall');
   }
+  { // tutorial mode: every lesson can be finished, uses only known cells, and ids are unique
+    const { TUTOR } = require('../js/tutor.js'), CELLS = sim.CELLS, bad = [];
+    for (const t of TUTOR) {
+      if (!t.L.cols.every(c => c.length <= 18 && [...c].every(ch => CELLS.includes(ch)))) bad.push(t.id + ' cells');
+      else if (!solve(t.L, { maxNodes: 400000 }).ok) bad.push(t.id + ' unsolved');
+    }
+    line(TUTOR.length >= 60 && new Set(TUTOR.map(t => t.id)).size === TUTOR.length && !bad.length, 'tutorial  all ' + TUTOR.length + ' lessons can be finished ' + bad.join(' '));
+    const cw = mk(40, [[14, 0, '?', 4]]), cS = newState(cw, {}); for (let k = 0; k < 3000 && !cS.dead && !cS.won; k++) step(cw, cS, false);
+    line(cS.dead && solve(mk(40, [[14, 0, '?', 4], [15, 0, '#', 4]]), { maxNodes: 300000 }).ok, 'mechanic  climbing wall is solid (walking into it without holding crashes) and can lead onto a block');
+  }
   line(sim.tempoOf([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]) === 120 && sim.tempoOf([0, 3]) === 0 && compile({ cols: ['A', 'E'], bpm: 90 }).bpm === 90 && sim.beatOf({ bpm: 120 }, 1.01) === 2, 'mechanic  tempo of a song from its beats, and a music level follows it');
   }
 }

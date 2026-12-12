@@ -12,7 +12,7 @@ const save = Object.assign({ char: 0, hue: 186, trail: 1, music: 0.5, sfx: 0.6,
     fx: !matchMedia('(prefers-reduced-motion: reduce)').matches, stats: {}, totals: {}, ach: [], unl: 0, custom: [],
     // added with the meta layer; old saves simply get these defaults
     shards: 0, xp: 0, own: [], dfx: 'shatter', frm: '', fce: '', songPick: {}, camp: {}, mis: {}, theme: 'neon', cb: false, vib: false,
-    ghost: true, oneBest: 0, misTotal: 0, keys: {}, wt: {}, wk: {}, rec: false, gr: 0,
+    ghost: true, oneBest: 0, misTotal: 0, keys: {}, wt: {}, wk: {}, rec: false, gr: 0, tut: [],
     // added with modes: endless best (tiles), two-player match counter, daily challenge records
     endBest: 0, duo: 0 },
   (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { return {}; } })());
@@ -25,6 +25,7 @@ for (const id of Object.keys(save.stats)) if (!save.stats[id] || typeof save.sta
 save.camp = Object.assign({ story: {}, end: 0 }, save.camp);
 if (!save.wt || typeof save.wt !== 'object' || Array.isArray(save.wt)) save.wt = {};
 save.rec = save.rec === true;
+save.tut = Array.isArray(save.tut) ? [...new Set(save.tut.filter(x => TUTOR.some(t => t.id === x)))] : [];      // tutorial mode: ids finished
 save.gr = Number.isInteger(save.gr) && save.gr >= 0 ? Math.min(save.gr, 99999) : 0;
 if (!save.wk || typeof save.wk !== 'object' || Array.isArray(save.wk)) save.wk = {};
 for (const w of Object.keys(save.wk)) if (!/^\d{4}-W\d\d$/.test(w) || save.wk[w] !== true) delete save.wk[w];
@@ -103,6 +104,7 @@ const ACH = [
   ['boss', 'Warden Down', 'Beat the boss Core Warden', () => peek('y19').best >= 100],
   ['lab', 'Lab Graduate', 'Finish every Pulse Lab level', () => EXTRA.lab.every(L => peek(L.id).best >= 100)],
   ['tourney', 'Ghost Champion', 'Win a ghost race against 2 or more ghosts', () => save.gr >= 1],
+  ['tutor', 'Fully Trained', 'Finish every lesson in tutorial mode', () => TUTOR.every(t => save.tut.includes(t.id))],
 ];
 const tq = []; let tBusy = false;      // toasts wait in a queue so two achievements in one moment are both seen
 function toast(msg) { tq.push(msg); if (!tBusy) nextToast(); }
@@ -235,7 +237,7 @@ function startLevel(L, practice, from = 'levels', opts = {}) {
 }
 const pct = () => clamp(Math.floor(G.S.x / G.L.endX * 100), 0, 100);
 // only real runs of saved levels change the save file; zen runs and two-player matches never do
-const counts = () => G.from !== 'editor' && G.from !== 'shared' && G.from !== 'challenge' && G.from !== 'race' && G.from !== 'seed' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
+const counts = () => G.from !== 'editor' && G.from !== 'shared' && G.from !== 'challenge' && G.from !== 'race' && G.from !== 'tut' && G.from !== 'seed' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
 const MOD_NAMES = { mini: 'MINI', flip: 'FLIP', speed: 'SPEED+1', mirror: 'MIRROR', shield: 'SHIELD', rewind: 'REWIND' };
 const modded = () => { const m = G.opts.mods || {}; return Object.keys(MOD_NAMES).some(k => m[k]); };      // no stars, medals, ghost
 const ghostable = () => counts() && !G.practice && !G.opts.mode && !modded();      // runs that may become the stored ghost
@@ -290,7 +292,7 @@ function burst(x, y, hue, n, speed = 300, size = 6, list = G.parts) {
     list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, max: 0.9, hue, size: size * (0.6 + Math.random()) });
   }
 }
-const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', wt: 'MENU', seed: 'MENU', shared: 'MENU', challenge: 'MENU', race: 'GHOST RACE', endless: 'PLAY MENU', daily: 'PLAY MENU', weekly: 'MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
+const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', wt: 'MENU', seed: 'MENU', shared: 'MENU', challenge: 'MENU', race: 'GHOST RACE', tut: 'TUTORIALS', endless: 'PLAY MENU', daily: 'PLAY MENU', weekly: 'MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
 // events every mode shares (also used by two-player matches, with p = that player's view)
 function fxEvent(e, S, p) {
   const b = S.b[0], s = sizeOf(S), at = (h, n, sp) => burst(S.x + s / 2, b.y + s / 2, h, n, sp, 6, p.parts);
@@ -391,6 +393,11 @@ function onEvent(e) {
       }
       checkProgress();
     }
+    if (G.from === 'tut' && !G.opts.bot && Number.isInteger(G.opts.tut)) {      // tutorial mode: mark the lesson and offer the next one
+      const t = TUTOR[G.opts.tut]; title = 'LESSON LEARNED';
+      if (t && !save.tut.includes(t.id)) { save.tut.push(t.id); checkProgress(); }
+      extra = ` &middot; ${save.tut.length} / ${TUTOR.length} mechanics learned`;
+    }
     if (G.from === 'race' && G.ghs) {      // ghost race: your place among the ghosts by finishing time
       const mine = G.steps, place = 1 + G.ghs.filter(o => o.s < mine).length;
       title = place === 1 ? 'YOU WIN THE RACE' : 'RACE FINISHED';
@@ -414,7 +421,7 @@ function onEvent(e) {
     }
     G.state = 'won'; recFinish();
     const r = G.opts.run, more = mode === 'one' && r.i < r.ids.length;
-    const next = G.from === 'camp' && !G.practice && !G.opts.hard ? '<button data-a="campNext" autofocus>NEXT</button>' : more ? '<button data-a="oneNext" autofocus>NEXT LEVEL</button>' : wtMore ? '<button data-a="wtNext" autofocus>NEXT LEVEL</button>' : '';
+    const next = G.from === 'tut' && G.opts.tut + 1 < TUTOR.length ? `<button data-a="tutPlay" data-i="${G.opts.tut + 1}" autofocus>NEXT LESSON</button>` : G.from === 'camp' && !G.practice && !G.opts.hard ? '<button data-a="campNext" autofocus>NEXT</button>' : more ? '<button data-a="oneNext" autofocus>NEXT LEVEL</button>' : wtMore ? '<button data-a="wtNext" autofocus>NEXT LEVEL</button>' : '';
     ui(`<h1>${title}</h1>
       <p>${esc(G.L.name)} &middot; ${G.attempts} ${G.attempts === 1 ? 'attempt' : 'attempts'} &middot; coins ${S.coins.length} / ${G.L.coinsTotal}${extra}</p>
       ${reward ? `<p>${reward.slice(10)}</p>` : ''}
@@ -1164,7 +1171,7 @@ function showMenu() {
   screen = 'menu'; G = null; ED = null; document.body.classList.remove('editing'); hud('');
   const lv = lvOf(save.xp);
   ui(`<h1>PULSE RUNNER</h1><p>Jump to the beat. &nbsp; Level ${lv.lv} &middot; &#9670; ${save.shards} shards</p>
-    <div class="col"><button data-a="playHub" autofocus>PLAY</button>
+    <div class="col"><button data-a="playHub" autofocus>PLAY</button><button data-a="tutorials">TUTORIAL MODE<small class="blk">${save.tut.length} / ${TUTOR.length} mechanics learned</small></button>
     <div class="row"><button data-a="chars">CHARACTER</button><button data-a="shop">SHOP</button><button data-a="missions">MISSIONS</button></div>
     <div class="row"><button data-a="editorNew">LEVEL EDITOR</button><button data-a="stats">STATS</button><button class="alt" data-a="settings">SETTINGS</button></div></div>
     <p><small>${esc(keyName(save.keys.jump))}, click or tap to jump. Hold to keep jumping. ${esc(keyName(save.keys.pause))} to pause.</small></p>`);
@@ -1470,7 +1477,7 @@ const ACTIONS = {
   exit() {
     recDrop();
     if (counts()) persist();
-    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, wt: showWorldTrials, seed: showPlayHub, shared: showMenu, challenge: showMenu, race: showRace, endless: showPlayHub, weekly: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
+    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, wt: showWorldTrials, seed: showPlayHub, shared: showMenu, challenge: showMenu, race: showRace, tut: showTutorials, endless: showPlayHub, weekly: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
   },
   rewind() {
     if (!G || !G.rwLeft || !G.rw.length || (G.state !== 'run' && G.state !== 'dead')) return;

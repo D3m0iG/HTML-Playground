@@ -112,7 +112,7 @@ const sizeOf = S => S.mini ? MINI : SIZE;
 
 function isSolid(L, S, i, j) {
   const c = (L.cols[i] || '')[j];
-  if (c === '#' || c === '=' || c === 'i' || c === 'p' || c === 'ø') return true;
+  if (c === '#' || c === '=' || c === 'i' || c === 'p' || c === 'ø' || c === '?') return true;
   if (c === '¤') return !S.used.includes(i * 32 + j);      // a box that was pushed away is no longer here
   if (c === '~') return blinkOn(S.t);
   if (c === 'f') { const t0 = S.fall[i * 32 + j]; return t0 === undefined || S.t - t0 <= FALL_DELAY; }
@@ -286,6 +286,7 @@ function stepBody(L, S, b, click) {
   b.vy = Math.max(-1500, Math.min(1500, b.vy));
 
   const py = b.y, free = m === 'ship' || m === 'wave' || m === 'drift';
+  const wasG = b.ground;                            // on the ground before this step (a wall met on foot without pressing crashes you)
   b.y += b.vy * dt; b.ground = false; b.on = '';
   if (b.y + s >= FLOOR) { b.y = FLOOR - s; if (b.vy > 0) b.vy = 0; if (b.g > 0 || free) b.ground = true; }
   if (b.y <= L.ceil) { b.y = L.ceil; if (b.vy < 0) b.vy = 0; if (b.g < 0 || free) b.ground = true; }
@@ -293,6 +294,7 @@ function stepBody(L, S, b, click) {
   for (let i = Math.floor(S.x / T); i <= Math.floor((S.x + s - 0.01) / T); i++) {
     const col = L.cols[i]; if (!col) continue;
     const left = i * T;
+    if (left >= S.x + s) continue;                 // a wall in an earlier column pushed you back out of this one
     for (let j = 0; j < col.length; j++) {
       const c = col[j]; if (c === '.') continue;
       const key = i * 32 + j; let top = FLOOR - (j + 1) * T;
@@ -308,6 +310,7 @@ function stepBody(L, S, b, click) {
         else if (c === '¤' && !S.pb && m !== 'wave' && !b.sh) {      // box: start pushing it
           S.used.push(key); S.pb = { j, x: S.x + s }; landed = false; S.ev.push('crack');
         }
+        else if ((c === 'ø' || c === '?') && wasG && !S.held && m !== 'wave') { S.dead = true; landed = false; }   // no endless standing at a wall
         else if (c === 'ø' && m !== 'wave' && !b.sh) {       // wall jump: slide down the side; a press kicks you up
           S.x = Math.min(S.x, left - s - 0.01); landed = false;
           if (click) { b.vy = -b.g * JUMP * WJ_K * k; usedClick = true; S.ev.push('jump'); }
@@ -1133,5 +1136,5 @@ const EXTRA = {
   ],
 };
 
-if (typeof module !== 'undefined') module.exports = { seedLevel, levelFromOnsets, tempoOf, LEVELS, solve, compile, newState, step, stateAt, clone, T, EXTRA, lay,
+if (typeof module !== 'undefined') module.exports = { CELLS, lvl, seedLevel, levelFromOnsets, tempoOf, LEVELS, solve, compile, newState, step, stateAt, clone, T, EXTRA, lay,
   CHUNKS, rng, endlessLevel, dailyLevel, BPMS, beatOf, rate, rateInfo, isSolid, verifyChunks, buildChunks, pickChunk };
