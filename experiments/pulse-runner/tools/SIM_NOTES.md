@@ -89,3 +89,10 @@ endlessLevel dailyLevel lay lvl EXTRA`. No clash with game.js as of 2026-12-11.
   is the same on every attempt; the solver proves each placement.
 - Difficulty of bosses vs their world, by `rate()`: b1 3 vs l1 1 / l2 3; b2 2 vs l3 2 / l4 2; b3 3 vs l5 5 / l6 2.
   b3 is denser than l6 but rates below l5 (l5's flutter section inflates its score). Nobody has played them by hand.
+
+## Phase 6 additions
+- Cells: `y` hold block, `e` release block, `O`/`Q` portal pair, `T` time crystal, `6` frail block, `8` swing node.
+- Gates: `L` `X` `I` gravity scale (`S.gs` 0.55 / 1.5 / 1), `5` slam mode, `7` rope mode.
+- `S.dt` is `DT` or `DT/2` while `S.slow > 0` (time crystal); everything physical in `stepBody` uses it, so slow motion changes
+  reaction time, not geometry. `S.port` carries a pending portal jump applied at the end of `step`.
+- Rope: `b.rope = {ax, ay, len, up}`; while held, `y` follows the circle around the anchor kinematically and `vy` is its derivative.

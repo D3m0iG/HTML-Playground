@@ -783,6 +783,37 @@ function dailyLevel(date) {
   return verifyChunks(ids, keep, { id: 'd' + date, name: 'Daily ' + date, diff: 3, song: seed % 6, bg: (seed >> 3) % 6, pal: (seed >> 6) % 6 }, r);
 }
 
+// Level from music: times = seconds of the beats/onsets found in a song. A spike (sometimes two) sits where the player will be at
+// that moment (speed 1 = 8.75 columns a second), at least 6 columns apart, a coin above every 6th one. The search bot has to finish it;
+// where it gets stuck the nearest obstacles are dropped until it can. Returns a compiled level, or null if nothing playable came out.
+function levelFromOnsets(times, name, id, song) {
+  const colOf = t => Math.round(t * SPEED / T), spots = [];
+  let last = 10;
+  for (const t of times.slice().sort((a, b) => a - b)) {
+    const c = colOf(t);
+    if (c < 14 || c - last < 6 || c > 1500) continue;
+    spots.push(c); last = c;
+  }
+  if (spots.length < 3) return null;
+  const items = () => {
+    const it = [];
+    spots.forEach((c, n) => { it.push([c, 0, n % 3 === 2 ? '^^' : '^']); if (n % 6 === 5) it.push([c + 1, 3, '*']); });
+    const end = spots[spots.length - 1] + 14;
+    it.push([end - 6, 0, 'h'], [end, 0, 'E']);
+    return [end + 1, it];
+  };
+  for (let tries = 0; tries < 40; tries++) {
+    const [w, it] = items(), L = compile({ id, name, diff: 2, song: song || 0, bg: 0, pal: 0, cols: lay(w, it) });
+    const r = solve(L, { maxNodes: 150000 });
+    if (r.ok) return L;
+    const cut = spots.findIndex(c => c >= r.column - 8);
+    if (cut < 0) return null;
+    spots.splice(Math.max(0, cut - 1), 3);       // drop the obstacles around the stuck column
+    if (spots.length < 3) return null;
+  }
+  return null;
+}
+
 // ---------- extra built-in levels ----------
 // lay(width, items): items are [column, row, text, height = 1]; text is written left to right from (column, row)
 // and repeated on `height` rows going up. Rows count from the floor (0).
@@ -907,5 +938,5 @@ const EXTRA = {
   ],
 };
 
-if (typeof module !== 'undefined') module.exports = { LEVELS, solve, compile, newState, step, stateAt, clone, T, EXTRA, lay,
+if (typeof module !== 'undefined') module.exports = { levelFromOnsets, LEVELS, solve, compile, newState, step, stateAt, clone, T, EXTRA, lay,
   CHUNKS, rng, endlessLevel, dailyLevel, BPMS, beatOf, rate, rateInfo, isSolid, verifyChunks, buildChunks, pickChunk };

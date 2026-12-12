@@ -106,6 +106,15 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
     const L = EXTRA.lab.find(l => l.id === id), plain = compile({ ...L, cols: L.cols.map(c => c.replace(g, 'C')) });
     line(solve(L).ok && !solve(plain, { maxNodes: 300000 }).ok, 'mechanic  ' + L.name + ' needs ' + (g === '5' ? 'slam' : 'rope') + ' mode (a cube alone cannot pass)');
   }
+  {   // levels made from music: a steady beat every 0.5 s and a messy one, both must come out playable
+    const steady = Array.from({ length: 60 }, (_, k) => 1 + k * 0.5), rng2 = (() => { let x = 7; return () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648; })();
+    const messy = Array.from({ length: 150 }, () => 1 + rng2() * 55);
+    for (const [nm, ts] of [['steady', steady], ['messy', messy]]) {
+      const L = sim.levelFromOnsets(ts, 'Beat ' + nm, 'm_' + nm, 0);
+      line(!!L && solve(L, { maxNodes: 200000 }).ok && L.cols.length > 100 && L.cols.every(c => c.length <= 18), 'music level ' + nm + ' is built and finishes (' + (L ? L.cols.length : 0) + ' cols)');
+    }
+    line(sim.levelFromOnsets([1, 2], 'x', 'x', 0) === null, 'music level refuses almost-empty input');
+  }
   for (const L of EXTRA.lab) line(sim.clone(newState(L, {})).gs === 1 && solve(L, { allCoins: true, maxNodes: 600000 }).ok, 'lab level ' + L.id + ' ' + L.name + ' finishes with every coin');
   const tx = compile({ cols: ['', 'E'], texts: [{ i: 0, j: 2, text: 'hi' }] });
   line(tx.texts.length === 1 && rate(LEVELS[0]) === rate(LEVELS[0]), 'mechanic  texts kept by compile, rate is deterministic');

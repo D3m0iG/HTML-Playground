@@ -166,3 +166,20 @@ Legenda: [x] visto a funcionar no Chromium headless · [ ] não testado
 - [x] Revisão independente: 4 achados baixos corrigidos (drill do último troço, LOOP após drill, paleta com músicas 6/7, hash do desafio); ids de níveis infinitos passam a `en<seed>`
 - [x] Testes: `node tools/test.js` 53 PASS, 0 FAIL; `/?test` = TEST PASS
 - [ ] Não feito: áreas de toque configuráveis (jogo de um só botão, pouco valor); nada testado em telemóvel real nem ouvido
+
+## Fase 6 — ideias de jogabilidade (feito)
+
+Novo no motor (`js/sim.js`, testado pelo bot em `tools/test.js`, 72+ testes):
+- Blocos `y` (sólido enquanto carregas) e `e` (sólido enquanto não carregas).
+- Portais `O` → `Q` (salta para o próximo Q à direita, mantém a velocidade, aplica as portas que salta).
+- Cristal do tempo `T` (2 s de câmara lenta), zonas de gravidade `L` baixa / `X` pesada / `I` normal.
+- Modo Slam (porta `5`: carregar no ar mergulha e parte blocos frágeis `6`) e modo Rope (porta `7`: carregar no ar agarra o teto
+  ou um poste `8`, segura para balançar, larga para voar).
+- Camada de jogo: modificador REWIND (volta 2 s, uma vez por nível, sem estrelas), bónus de cadeia de moedas, TRIAL de mundo
+  (os níveis de um mundo seguidos, tempo total com quedas incluídas, melhor tempo em `save.wt`), nível a partir de música
+  (`levelFromOnsets` + deteção de batidas em `screens.js`).
+- Mundo de demonstração "Pulse Lab": `y1`..`y6` (Press & Hold, Wormholes, Slow & Heavy, High Road, Slam Dunk, Swing Time).
+
+Não feito / simplificado (dito com honestidade ao utilizador): sombra-espelho, co-op com dependência entre jogadores,
+rotas ramificadas a sério (High Road só tem a estrada alta obrigatória), "mute rhythm" (já existem blocos de batida A/b e
+os novos y/e), órbita circular (os postos `8` do modo Rope cobrem o balanço).

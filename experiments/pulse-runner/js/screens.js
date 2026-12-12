@@ -153,7 +153,8 @@ function showPlayHub() {
   ui(`<h2>PLAY</h2><div class="row"><div class="col"><button data-a="camp" autofocus>THE SIGNAL<small class="blk">campaign &middot; ${campNodes().filter(n => lvDone(n.levelId)).length} / ${campNodes().length} done</small></button>
     <button data-a="levels">FREE PLAY<small class="blk">every level, practice, time trial, modifiers, hard mode</small></button>
     <button data-a="oneInfo">ONE LIFE RUN<small class="blk">campaign levels back to back</small></button>
-    <button data-a="worldTrials">WORLD TRIALS<small class="blk">a whole world against the clock</small></button></div>
+    <button data-a="worldTrials">WORLD TRIALS<small class="blk">a whole world against the clock</small></button>
+    <button data-a="musicLevel">MUSIC LEVEL<small class="blk">build a level from your own song</small></button></div>
     <div class="col"><button data-a="daily">DAILY CHALLENGE<small class="blk">${today ? 'today: best ' + today.b + '%' : 'a new level every day'} &middot; streak ${streakNow()}</small></button>
     <button data-a="endless">ENDLESS<small class="blk">best distance ${save.endBest}</small></button>
     <button data-a="duo">TWO PLAYERS<small class="blk">split screen on one keyboard</small></button></div></div>
@@ -199,6 +200,40 @@ function showWorldTrials() {
   }).join('');
   ui(`<h2>WORLD TRIALS</h2><p>Play every level of a world in a row. You may crash; the clock keeps running. The total time is your score.</p><div class="col">${rows}</div><button class="alt" data-a="playHub">BACK</button>`);
 }
+// level from your own music: the beats of the file decide where the obstacles go (the file stays in memory, never uploaded)
+function findOnsets(buf) {
+  const sr = buf.sampleRate, d = buf.getChannelData(0), hop = 512, n = Math.min(Math.floor(d.length / hop), Math.floor(60 * sr / hop));
+  const e = new Float32Array(n), flux = new Float32Array(n), out = [];
+  for (let i = 0; i < n; i++) { let q = 0; for (let k = 0; k < hop; k++) { const v = d[i * hop + k]; q += v * v; } e[i] = Math.sqrt(q / hop); }
+  for (let i = 1; i < n; i++) flux[i] = Math.max(0, e[i] - e[i - 1]);
+  const w = Math.round(0.4 * sr / hop), gap = Math.round(0.22 * sr / hop); let last = -99;
+  for (let i = 1; i < n - 1; i++) {
+    let m = 0, c = 0; for (let k = Math.max(0, i - w); k <= Math.min(n - 1, i + w); k++) { m += flux[k]; c++; }
+    if (flux[i] > (m / c) * 1.5 + 1e-4 && flux[i] >= flux[i - 1] && flux[i] >= flux[i + 1] && i - last >= gap) { out.push(i * hop / sr); last = i; }
+  }
+  return out;
+}
+function showMusicLevel() {
+  screen = 'menu'; G = null; hud('');
+  ui(`<h2>MUSIC LEVEL</h2><p>Pick a song from your device. The game finds its beats and builds a level where the obstacles fall on them (the first minute). The file stays on your device; nothing is uploaded.</p>
+    <label>Song <input type="file" id="beatFile" accept="audio/*"></label>
+    <p><small>The level is checked by the test bot, so it can always be finished. It is saved under PLAY &rarr; FREE PLAY &rarr; your levels.</small></p>
+    <button class="alt" data-a="playHub">BACK</button>`);
+}
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'beatFile') return;
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (f.size > 40e6) return toast('That file is too big (40 MB at most)');
+  audioInit(); if (!AC) return toast('Audio is not available here');
+  let buf; try { buf = await AC.decodeAudioData(await f.arrayBuffer()); } catch (err) { return toast('That file could not be read as audio'); }
+  toast('Listening for beats...');
+  await new Promise(r => setTimeout(r, 30));
+  const times = findOnsets(buf), id = 'c' + Date.now(), nm = f.name.replace(/\.[^.]+$/, '').slice(0, 24) || 'Music level';
+  const L = levelFromOnsets(times, nm, id, 0);
+  if (!L) return toast('Not enough clear beats in that file');
+  save.custom.push(compile(bare(L))); save.songPick[id] = -1; userAudio = { name: f.name.slice(0, 40), buf };
+  checkProgress(); persist(); startLevel(save.custom[save.custom.length - 1], false, 'levels');
+});
 function showOneInfo() {
   screen = 'menu'; const n = campMain().length;
   ui(`<h2>ONE LIFE RUN</h2><p>Play the ${n} campaign levels back to back. One crash ends the run.</p>
@@ -398,7 +433,7 @@ const SCREEN_ACTIONS = {
     showStory(nx);
   },
   equipCrown() { save.char = CHARS.indexOf('crown'); persist(); toast('Signal Crown equipped'); },
-  worldTrials: showWorldTrials,
+  worldTrials: showWorldTrials, musicLevel: showMusicLevel,
   wtStart(w) { w = +w; const ids = wtIds(w); if (!ids.length || !ids.every(lvDone)) return; startLevel(levelById(ids[0]), false, 'wt', { mode: 'wt', run: { ids, i: 0, w, total: 0 } }); },
   wtNext() { const r = G.opts.run; startLevel(levelById(r.ids[r.i]), false, 'wt', { mode: 'wt', run: r }); },
   oneStart() { const ids = campMain().map(n => n.levelId); startLevel(levelById(ids[0]), false, 'one', { mode: 'one', run: { ids, i: 0 } }); },

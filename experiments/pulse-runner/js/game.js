@@ -24,6 +24,7 @@ save.custom = save.custom.filter(c => c && typeof c === 'object' && Array.isArra
 for (const id of Object.keys(save.stats)) if (!save.stats[id] || typeof save.stats[id] !== 'object') delete save.stats[id]; else if (!Array.isArray(save.stats[id].coins)) save.stats[id].coins = [];
 save.camp = Object.assign({ story: {}, end: 0 }, save.camp);
 if (!save.wt || typeof save.wt !== 'object' || Array.isArray(save.wt)) save.wt = {};
+for (const w of Object.keys(save.wt)) if (!['0', '1', '2', '3'].includes(w) || !isFinite(+save.wt[w]) || +save.wt[w] <= 1 || +save.wt[w] >= 99999) delete save.wt[w]; else save.wt[w] = +save.wt[w];
 save.daily = Object.assign({ days: {}, last: '', streak: 0, top: 0 }, save.daily);
 if (!THEMES[save.theme]) save.theme = 'neon';
 if (save.mute) { save.music = 0; save.sfx = 0; } delete save.mute;            // version 2 had a single mute switch
