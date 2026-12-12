@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Asfalto Quente</title>
-<meta name="claude:search" content="Jogo de acção em mundo aberto visto de cima, ao estilo dos clássicos de crime top-down. Inclui metro, comboio, ponte levadiça, ilha com aeródromo, barcos, avioneta, estações do ano, rádio, árvore de talentos, desafios diários, modo sobrevivência e 2 jogadores no mesmo teclado. O jogador paga uma dívida a um agiota fazendo missões para três gangues, rouba carros, foge da polícia com estrelas de procurado, faz serviços de táxi, ambulância e bombeiros, salta rampas e compra propriedades. Cidade com bairros, prédios em falsa perspectiva 3D, ciclo dia/noite, chuva e controlos por teclado, rato ou toque.">
+<meta name="claude:search" content="Jogo de acção em mundo aberto visto de cima, ao estilo dos clássicos de crime top-down. Inclui funicular, feira popular, estádio, esgotos, marés, mercado, bairro em obras, casino flutuante, editor de missões, conquistas, modo zombie, arcada, metro, comboio, ponte levadiça, ilha com aeródromo, barcos, avioneta, estações do ano, rádio, árvore de talentos, desafios diários, modo sobrevivência e 2 jogadores no mesmo teclado. O jogador paga uma dívida a um agiota fazendo missões para três gangues, rouba carros, foge da polícia com estrelas de procurado, faz serviços de táxi, ambulância e bombeiros, salta rampas e compra propriedades. Cidade com bairros, prédios em falsa perspectiva 3D, ciclo dia/noite, chuva e controlos por teclado, rato ou toque.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -85,6 +85,13 @@ body:not(.touch) .tch{display:none}
 #bWeap{right:28px;bottom:132px;width:60px;height:60px}
 #bBrake{right:118px;bottom:100px;width:62px;height:62px;display:none}
 #bAct{right:186px;bottom:40px;width:58px;height:58px;display:none}
+#bTrap{right:200px;bottom:110px;width:52px;height:52px;font-size:10px;line-height:1.1;padding:0}
+#bRoll{right:196px;bottom:30px;width:52px;height:52px;font-size:11px;padding:0}
+body.incar #bRoll{display:none}
+#edBox textarea{width:100%;min-height:60px;background:#16171a;color:#f2efe6;border:1px solid #444;border-radius:8px;font:13px monospace;padding:6px;user-select:text;-webkit-user-select:text}
+#edBox .row button,#achBox button{font:600 13px Inter,sans-serif;background:#383b42;color:#fff;border:0;border-radius:8px;min-height:38px;padding:0 12px;cursor:pointer}
+#achList{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;font-size:13px;margin:0}
+#achList span.got{color:#ffd66a}#achList span{color:#77756e}
 body.incar #bBrake,body.incar #bAct{display:block}
 @media(max-width:600px){header span{display:none}header h1{font-size:22px;flex:1}header button{padding:0 10px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -106,6 +113,8 @@ body.incar #bBrake,body.incar #bAct{display:block}
     <button class="tb" id="bFire" type="button">Disparar</button>
     <button class="tb" id="bBrake" type="button">Travão</button>
     <button class="tb" id="bAct" type="button">Acção</button>
+    <button class="tb" id="bTrap" type="button">Arma-<br>dilha</button>
+    <button class="tb" id="bRoll" type="button">Rebolar</button>
   </div>
   <div class="ov" id="menu">
     <div class="card">
@@ -131,6 +140,10 @@ body.incar #bBrake,body.incar #bAct{display:block}
           <div><span>Repetição dos últimos segundos</span><b>V</b></div>
           <div><span>Modo foto (F guarda)</span><b>O</b></div>
           <div><span>Reboque: engatar · avioneta: bomba</span><b>Clique / J</b></div>
+          <div><span>Rebolar (a pé) · combo: 3 murros</span><b>Shift</b></div>
+          <div><span>Largar armadilha (óleo, fumo, cones)</span><b>G</b></div>
+          <div><span>Modo foto: fotografar para a jornalista</span><b>C</b></div>
+          <div><span>Editor: marcar ponto de missão</span><b>K</b></div>
         </section>
         <section><h3>Jogador 2</h3>
           <div><span>Mexer / conduzir</span><b>Setas</b></div>
@@ -141,7 +154,8 @@ body.incar #bBrake,body.incar #bAct{display:block}
       </div>
       <p class="tch">Arrasta o polegar no lado esquerdo para andar ou conduzir (o carro segue a direcção do dedo). À direita: disparar, entrar no carro, trocar de arma; a conduzir aparecem o travão e o botão Acção (serviços e nitro).</p>
       <div class="row"><button class="go" id="bCont" type="button" hidden>Continuar</button><button class="go" id="bNew" type="button">Jogar</button></div>
-      <div class="modes"><button id="bSurv" type="button">Sobrevivência</button><button id="bCoop" class="kbd" type="button">2 jogadores: cooperação</button><button id="bVs" class="kbd" type="button">2 jogadores: polícia vs ladrão</button></div>
+      <div class="modes"><button id="bSurv" type="button">Sobrevivência</button><button id="bCoop" class="kbd" type="button">2 jogadores: cooperação</button><button id="bVs" class="kbd" type="button">2 jogadores: polícia vs ladrão</button><button id="bZomb" type="button">Noite dos mortos-vivos</button><button id="bArc" type="button">Arcada 3 minutos</button></div>
+      <p class="small" id="recLine"></p>
       <label class="opt"><input type="checkbox" id="optFuel"> Gasolina realista (os carros gastam combustível; abastece nas bombas F)</label>
       <p class="small">P pausa e mostra o jornal com o teu progresso · M liga e desliga o som · o jogo grava no esconderijo.</p>
     </div>
@@ -151,6 +165,11 @@ body.incar #bBrake,body.incar #bAct{display:block}
       <div class="paper"><h3>O Diário do Asfalto</h3><small id="newsDate"></small><ul id="newsList"></ul></div>
  <div class="box"><h3>Talentos</h3><div id="talentBox"></div></div>
       <div class="box"><h3>Desafios de hoje</h3><ul id="chalList"></ul></div>
+      <div class="box" id="achBox"><h3>Conquistas <span id="achN"></span></h3><div id="achList"></div></div>
+      <div class="box"><h3>Recordes</h3><div id="recGrid" style="font-size:14px"></div></div>
+      <div class="box" id="edBox"><h3>Editor de missões</h3><p>Grava um percurso: carrega em <b>Começar</b>, joga e marca pontos com <b>K</b> (ou o botão Marcar). Depois gera o código e partilha-o. Para jogar um código, cola-o aqui.</p>
+        <div class="row" style="margin:0 0 8px"><button id="edStart" type="button">Começar a gravar</button><button id="edMark" type="button">Marcar ponto aqui</button><button id="edGen" type="button">Gerar código</button><button id="edPlay" type="button">Jogar código</button></div>
+        <p id="edInfo" style="font-size:13px;color:#a9a69c"></p><textarea id="edCode" spellcheck="false" placeholder="AQ-..."></textarea></div>
       <div id="statGrid"></div>
       <button class="go" id="bResume" type="button">Continuar</button>
     </div>
@@ -170,7 +189,11 @@ body.incar #bBrake,body.incar #bAct{display:block}
 <script src="js/missions.js"></script>
 <script src="js/missions2.js"></script>
 <script src="js/extras.js"></script>
+<script src="js/extras2.js"></script>
+<script src="js/missions3.js"></script>
 <script src="js/render.js"></script>
+<script src="js/render2.js"></script>
 <script src="js/main.js"></script>
+<script src="js/ui3.js"></script>
 </body>
 </html>

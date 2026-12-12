@@ -80,7 +80,7 @@ function drawSites(){
     ctx.fillStyle='#e8c547';for(let k=-T+10;k<T-14;k+=16)ctx.fillRect(14,k,6,8);
     ctx.fillStyle=stuntDone.has(r.id)?'rgba(126,227,106,.9)':'rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(-6,-10);ctx.lineTo(8,0);ctx.lineTo(-6,10);ctx.fill();ctx.restore()}
   // obras, barreira da ponte, câmaras, minas
-  for(const o of obstacles){if(o.off||!vis(o.x,o.y,80))continue;ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(o.x-o.hw+3,o.y-o.hh+3,o.hw*2,o.hh*2);
+  for(const o of obstacles){if(o.off||o.nodraw||!vis(o.x,o.y,80))continue;ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(o.x-o.hw+3,o.y-o.hh+3,o.hw*2,o.hh*2);
     const hz=o.hw>o.hh,L=hz?o.hw*2:o.hh*2;ctx.save();ctx.translate(o.x,o.y);if(!hz)ctx.rotate(Math.PI/2);ctx.fillStyle='#f2f2f2';ctx.fillRect(-L/2,-6,L,12);ctx.fillStyle=o.bridge?'#2c4a86':'#e2412f';for(let k=-L/2;k<L/2;k+=16)ctx.fillRect(k,-6,8,12);
     ctx.fillStyle='#ffb02e';ctx.beginPath();ctx.arc(-L/2+4,0,3+(Math.sin(now*6)>0?1.5:0),0,TAU);ctx.arc(L/2-4,0,3+(Math.sin(now*6)>0?0:1.5),0,TAU);ctx.fill();ctx.restore();
     if(o.obra){for(const k of [-1,1]){const cx=o.x+(hz?k*o.hw*.6:-22),cy=o.y+(hz?-22:k*o.hh*.6);ctx.fillStyle='#ff7a1a';ctx.beginPath();ctx.moveTo(cx,cy-7);ctx.lineTo(cx+6,cy+6);ctx.lineTo(cx-6,cy+6);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(cx-3,cy,6,2)}}
@@ -353,7 +353,7 @@ function hud(){
   const NS=st>=6?6:5;for(let i=0;i<NS;i++){const on=i<st,blink=on&&now-lastSeen<1&&Math.floor(now*4)%2;star(W-pad-sr-(NS-1-i)*(sr*2+4),ry+sr,sr,on?(blink?'#fff':(i===5?'#ff5a3a':'#ffc21a')):'rgba(255,255,255,.18)')}
   ry+=sr*2+8;
   txt(clockStr()+'  · '+SEASONS[season()]+(weather!=='sol'?' · '+weather:''),W-pad,ry,small?13:15,'rgba(255,255,255,.85)','right');ry+=small?18:20;
-  const tags=[];if(recorded>0)tags.push(['● REC',Math.floor(now*2)%2?'#ff3b3b':'#a31a1a']);if(blackout>0)tags.push(['APAGÃO','#ffb02e']);if(P.hidden)tags.push(['ESCONDIDO','#7fe08a']);
+  const tags=[];if(recorded>0)tags.push(['● REC',Math.floor(now*2)%2?'#ff3b3b':'#a31a1a']);if(blackout>0)tags.push(['APAGÃO','#ffb02e']);if(P.hidden)tags.push(['ESCONDIDO','#7fe08a']);if(typeof hudTags==='function')hudTags(tags);
   for(const [t,c] of tags){txt(t,W-pad,ry,small?13:15,c,'right');ry+=small?17:19}
   if(!mp.on&&!survival){txt('Nv '+prog.lvl+(prog.pts?' (+'+prog.pts+')':''),W-pad-(small?64:84),ry+1,small?12:14,'#c9a6ff','right');bar(W-pad-(small?60:80),ry,small?52:72,prog.xp/nextXP(),'#a47aff');ry+=small?18:20}
   if(survival){txt('SOBREVIVÊNCIA '+fmtTime(survival.t),W-pad,ry,small?16:20,'#ff7a5a','right');ry+=small?20:24}

@@ -177,7 +177,7 @@ function collisions(){
           if(sp>105&&(c.vx*dx+c.vy*dy)>0){killPed(p,c.driver==='player'||c.driver==='p2');if(c.driver==='player')shake=Math.max(shake,.1);hit=true;break}
           p.x+=dx/d*(r-d);p.y+=dy/d*(r-d);}
         if(hit)break}}
-    if(!P.car&&!P.dead&&!P.busted&&!P.hidden&&!(P.chute>0)&&Math.abs(P.x-c.x)<lim&&Math.abs(P.y-c.y)<lim){for(let u=0;u<c.circ;u++){const [cx,cy]=carCircle(c,u),r=c.w/2+7,dx=P.x-cx,dy=P.y-cy,d=hyp(dx,dy);
+    if(!P.car&&!P.dead&&!P.busted&&!P.hidden&&!(P.chute>0)&&!P.roof&&!P.onTrain&&Math.abs(P.x-c.x)<lim&&Math.abs(P.y-c.y)<lim){for(let u=0;u<c.circ;u++){const [cx,cy]=carCircle(c,u),r=c.w/2+7,dx=P.x-cx,dy=P.y-cy,d=hyp(dx,dy);
       if(d>=r||d===0)continue;P.x+=dx/d*(r-d);P.y+=dy/d*(r-d);if(sp>140&&(c.vx*dx+c.vy*dy)>0&&P.hitCd<=0){hurtPlayer(sp*.055);P.hitCd=.7;P.x+=dx/d*10;P.y+=dy/d*10}}}
   }
 }

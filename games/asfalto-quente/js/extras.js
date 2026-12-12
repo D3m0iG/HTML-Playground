@@ -68,7 +68,7 @@ function updateTrain(dt){
       for(let i=0;i<c.circ;i++){const [x,y]=carCircle(c,i),r=c.w/2;if(Math.abs(x-w.x)<w.hw+r&&Math.abs(y-w.y)<w.hh+r){const s=y<w.y?-1:1;c.y+=s*(w.hh+r-Math.abs(y-w.y)+2);c.vy=s*360;c.vx+=train.dir*train.sp*.8;
         if(!c.hitTrain||now-c.hitTrain>.6){c.hitTrain=now;damageCar(c,45,false);zoneHit(c,0,-s,40);sparks(x,w.y+s*w.hh,10);noise(.4,.7*vol(c.x,c.y),500);if(c===P.car)shake=Math.max(shake,.5)}break}}}
     for(const p of peds){if(p.dead)continue;if(Math.abs(p.x-w.x)<w.hw+6&&Math.abs(p.y-w.y)<w.hh+6)killPed(p,false)}
-    if(!P.car&&!P.dead&&!P.hidden&&Math.abs(P.x-w.x)<w.hw+6&&Math.abs(P.y-w.y)<w.hh+6){hurtPlayer(70);P.y+=(P.y<w.y?-1:1)*30}
+    if(!P.car&&!P.dead&&!P.hidden&&!P.onTrain&&Math.abs(P.x-w.x)<w.hw+6&&Math.abs(P.y-w.y)<w.hh+6){hurtPlayer(70);P.y+=(P.y<w.y?-1:1)*30}
     if(mp.on&&P2.alive&&!P2.car&&Math.abs(P2.x-w.x)<w.hw+6&&Math.abs(P2.y-w.y)<w.hh+6){p2Hurt(70);P2.y+=(P2.y<w.y?-1:1)*30}}
 }
 function hitTrain(b){if(!train||b.k==='w')return false;if(Math.abs(b.y-TRAIN_Y)>TRAIN_HH)return false;
@@ -308,7 +308,7 @@ function updateChallenges(){if(mp.on||survival)return;if(chal.day!==gameDay()){r
   for(const c of chal.list)if(!c.done&&chalProgress(c)>=c.n){c.done=true;P.money+=1500;gainXP(300);msg('DESAFIO CUMPRIDO  +$1 500',2.2,'#c49aff');note(c.t,'#c49aff');autoSave()}}
 
 // ---------- colecção (museu) ----------
-const COLLECT=Object.keys(CT).filter(t=>!CT[t].boat).concat(['sig0','sig1','sig2']);
+const COLLECT=Object.keys(CT).filter(t=>!CT[t].boat&&!CT[t].nocol).concat(['sig0','sig1','sig2']);
 const collection=new Set();
 const colName=k=>k.startsWith('sig')?GANG_SIG[+k[3]].name:CNAME[k];
 function openMuseum(){
