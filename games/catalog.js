@@ -8,5 +8,14 @@ window.ARCADE_GAMES = [
     emoji: "⚡",
     status: "playable",
     path: "games/reflexo/index.html"
+  },
+  {
+    id: "asfalto-quente",
+    title: "Asfalto Quente",
+    genre: "Acção / mundo aberto",
+    description: "Crime visto de cima: paga a dívida ao agiota, trabalha para três gangues, rouba carros, barcos e uma avioneta e foge da polícia. Tem sobrevivência e 2 jogadores.",
+    emoji: "🚗",
+    status: "playable",
+    path: "games/asfalto-quente/index.html"
   }
 ];

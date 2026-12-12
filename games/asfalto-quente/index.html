@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Asfalto Quente</title>
+<meta name="claude:search" content="Jogo de acção em mundo aberto visto de cima, ao estilo dos clássicos de crime top-down. Inclui metro, comboio, ponte levadiça, ilha com aeródromo, barcos, avioneta, estações do ano, rádio, árvore de talentos, desafios diários, modo sobrevivência e 2 jogadores no mesmo teclado. O jogador paga uma dívida a um agiota fazendo missões para três gangues, rouba carros, foge da polícia com estrelas de procurado, faz serviços de táxi, ambulância e bombeiros, salta rampas e compra propriedades. Cidade com bairros, prédios em falsa perspectiva 3D, ciclo dia/noite, chuva e controlos por teclado, rato ou toque.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16171a;--ink:#f2efe6;--acc:#ffc21a;--red:#e2412f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;touch-action:none}
+header{flex:none;display:flex;align-items:center;gap:12px;padding:6px 14px;background:#24262b;border-bottom:4px dashed var(--acc)}
+header h1{margin:0;font:400 26px/1.05 Anton,Impact,sans-serif;letter-spacing:.5px;color:var(--acc);white-space:nowrap}
+header span{font-size:13px;color:#a9a69c;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{font:600 14px Inter,sans-serif;color:var(--ink);background:#383b42;border:0;border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{position:relative;flex:1;overflow:hidden}
+canvas#c{display:block;position:absolute;inset:0;cursor:crosshair}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(14,15,18,.72);z-index:5}
+.ov[hidden]{display:none}
+.card{width:min(620px,100%);background:#202227;border-radius:14px;padding:22px 24px;border-top:6px solid var(--acc);max-height:100%;overflow:auto}
+.card h2{margin:0 0 6px;font:400 46px/1.05 Anton,Impact,sans-serif;color:var(--acc)}
+.card p{margin:0 0 14px;color:#cfccc2}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 18px;margin:0 0 16px;font-size:14px}
+.keys h3{margin:6px 0 2px;font-size:14px;color:var(--acc)}
+.keys div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #33353b;padding:3px 0}
+.keys b{font-weight:600;color:#fff;text-align:right}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.go{font:400 22px Anton,Impact,sans-serif;letter-spacing:1px;background:var(--acc);color:#1b1b1b;border:0;border-radius:10px;min-height:52px;padding:0 28px;cursor:pointer}
+.go.alt{background:#383b42;color:#fff}
+.go[hidden]{display:none}
+.small{font-size:13px;color:#8f8c84;margin-top:12px}
+/* diálogo */
+#dlg{align-items:flex-end;background:rgba(10,11,14,.45)}
+.dbox{width:min(720px,100%);display:flex;gap:16px;background:#1d1f24;border-radius:14px;padding:16px;border-left:6px solid var(--acc);margin-bottom:10px}
+#dlgPort{width:96px;height:96px;border-radius:10px;flex:none}
+.dbody{flex:1}
+#dlgName{margin:0 0 4px;font:400 22px/1.1 Anton,Impact,sans-serif;color:var(--acc)}
+#dlgText{margin:0 0 12px;font-size:17px;line-height:1.45;color:#f2efe6;min-height:48px}
+#dlgBtns{display:flex;flex-wrap:wrap;gap:8px}
+#dlgBtns button{font:600 15px Inter,sans-serif;background:var(--acc);color:#1b1b1b;border:0;border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
+#dlgBtns button:nth-child(n+2){background:#383b42;color:#fff}
+#dlgBtns button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:520px){.dbox{flex-direction:column;gap:10px}#dlgPort{width:64px;height:64px}}
+/* jornal */
+.paper{background:#efe9d9;color:#1d1b17;border-radius:10px;padding:16px 18px;margin:0 0 14px}
+.paper h3{margin:0;font:400 34px/1 Anton,Impact,sans-serif;text-align:center;border-bottom:3px double #1d1b17;padding-bottom:6px}
+.paper small{display:block;text-align:center;font-size:13px;margin:4px 0 10px;color:#5a554a}
+#newsList h4{margin:0 0 8px;font:700 22px/1.15 Georgia,serif}
+#newsList li{margin:0 0 4px;font:16px/1.35 Georgia,serif}
+#newsList{margin:0;padding-left:18px}
+#statGrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;font-size:14px;margin:0 0 16px}
+#statGrid span{color:#a9a69c}#statGrid b{text-align:right}
+.box{background:#2a2c32;border-radius:10px;padding:12px 14px;margin:0 0 14px}
+.box h3{margin:0 0 6px;font:400 20px Anton,Impact,sans-serif;color:var(--acc);letter-spacing:.5px}
+.box p{margin:0 0 8px;font-size:14px}
+.talent{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;padding:4px 0;border-top:1px solid #383b42}
+.talent span{font-weight:600}.talent small{grid-column:1;color:#a9a69c;font-size:12px}
+.talent button{grid-row:1/3;grid-column:2;width:40px;height:40px;border:0;border-radius:8px;background:var(--acc);color:#1b1b1b;font:800 20px Inter,sans-serif;cursor:pointer}
+.talent button:disabled{opacity:.3;cursor:not-allowed}
+#chalList{margin:0;padding-left:18px;font-size:14px}#chalList li.done{color:#7ee36a}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.modes button{font:600 14px Inter,sans-serif;background:#383b42;color:#fff;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+.opt{display:flex;align-items:center;gap:8px;font-size:14px;color:#cfccc2;margin:10px 0 0;cursor:pointer}
+.opt input{width:20px;height:20px;accent-color:var(--acc)}
+#photoBar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(20,21,24,.85);padding:8px 12px;border-radius:12px;z-index:4;font-size:13px;color:#cfccc2;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
+#photoBar[hidden]{display:none}
+#photoBar button{font:600 14px Inter,sans-serif;background:var(--acc);color:#1b1b1b;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+#photoBar button+button{background:#383b42;color:#fff}
+/* toque */
+#touch{display:none}
+body.touch #touch{display:block}
+body.touch .kbd{display:none}
+body:not(.touch) .tch{display:none}
+#jz{position:absolute;left:0;top:0;bottom:0;width:55%;touch-action:none}
+#joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);display:none;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,194,26,.75)}
+.tb{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,20,24,.55);color:#fff;font:600 13px Inter,sans-serif;touch-action:none}
+#bFire{right:22px;bottom:30px;width:88px;height:88px;background:rgba(226,65,47,.6)}
+#bCar{right:122px;bottom:22px;width:64px;height:64px}
+#bWeap{right:28px;bottom:132px;width:60px;height:60px}
+#bBrake{right:118px;bottom:100px;width:62px;height:62px;display:none}
+#bAct{right:186px;bottom:40px;width:58px;height:58px;display:none}
+body.incar #bBrake,body.incar #bAct{display:block}
+@media(max-width:600px){header span{display:none}header h1{font-size:22px;flex:1}header button{padding:0 10px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Asfalto Quente</h1>
+  <span>Uma dívida, três gangues e uma cidade inteira vista de cima</span>
+  <button id="bPause" type="button">Pausa</button>
+  <button id="bMute" type="button">Som</button>
+</header>
+<main id="stage">
+  <canvas id="c"></canvas>
+  <div id="touch">
+    <div id="jz"><div id="joy"><div id="knob"></div></div></div>
+    <button class="tb" id="bWeap" type="button">Arma</button>
+    <button class="tb" id="bCar" type="button">Carro</button>
+    <button class="tb" id="bFire" type="button">Disparar</button>
+    <button class="tb" id="bBrake" type="button">Travão</button>
+    <button class="tb" id="bAct" type="button">Acção</button>
+  </div>
+  <div class="ov" id="menu">
+    <div class="card">
+      <h2>Asfalto Quente</h2>
+      <p>Chegaste à cidade a dever 50 000 a um agiota. Trabalha para três gangues rivais, rouba o que tiver rodas, foge da polícia e decide como acaba a história.</p>
+      <div class="keys kbd">
+        <section><h3>A pé</h3>
+          <div><span>Andar</span><b>WASD / setas</b></div>
+          <div><span>Apontar</span><b>Rato</b></div>
+          <div><span>Disparar / socar</span><b>Clique / Espaço</b></div>
+          <div><span>Trocar arma</span><b>Q / 1-9, 0, -, =</b></div>
+          <div><span>Entrar, sair, falar, esconder</span><b>E</b></div>
+        </section>
+        <section><h3>A conduzir</h3>
+          <div><span>Acelerar / travar</span><b>W / S</b></div>
+          <div><span>Virar</span><b>A / D</b></div>
+          <div><span>Travão de mão</span><b>Espaço</b></div>
+          <div><span>Disparar da janela</span><b>Clique / J</b></div>
+          <div><span>Serviço · nitro</span><b>T · Shift</b></div>
+          <div><span>Rádio · buzina</span><b>R · H</b></div>
+        </section>
+        <section><h3>Extras</h3>
+          <div><span>Repetição dos últimos segundos</span><b>V</b></div>
+          <div><span>Modo foto (F guarda)</span><b>O</b></div>
+          <div><span>Reboque: engatar · avioneta: bomba</span><b>Clique / J</b></div>
+        </section>
+        <section><h3>Jogador 2</h3>
+          <div><span>Mexer / conduzir</span><b>Setas</b></div>
+          <div><span>Disparar</span><b>Ctrl dir. / Num 0</b></div>
+          <div><span>Entrar e sair</span><b>Enter</b></div>
+          <div><span>Travão de mão</span><b>Shift dir.</b></div>
+        </section>
+      </div>
+      <p class="tch">Arrasta o polegar no lado esquerdo para andar ou conduzir (o carro segue a direcção do dedo). À direita: disparar, entrar no carro, trocar de arma; a conduzir aparecem o travão e o botão Acção (serviços e nitro).</p>
+      <div class="row"><button class="go" id="bCont" type="button" hidden>Continuar</button><button class="go" id="bNew" type="button">Jogar</button></div>
+      <div class="modes"><button id="bSurv" type="button">Sobrevivência</button><button id="bCoop" class="kbd" type="button">2 jogadores: cooperação</button><button id="bVs" class="kbd" type="button">2 jogadores: polícia vs ladrão</button></div>
+      <label class="opt"><input type="checkbox" id="optFuel"> Gasolina realista (os carros gastam combustível; abastece nas bombas F)</label>
+      <p class="small">P pausa e mostra o jornal com o teu progresso · M liga e desliga o som · o jogo grava no esconderijo.</p>
+    </div>
+  </div>
+  <div class="ov" id="pause" hidden>
+    <div class="card">
+      <div class="paper"><h3>O Diário do Asfalto</h3><small id="newsDate"></small><ul id="newsList"></ul></div>
+ <div class="box"><h3>Talentos</h3><div id="talentBox"></div></div>
+      <div class="box"><h3>Desafios de hoje</h3><ul id="chalList"></ul></div>
+      <div id="statGrid"></div>
+      <button class="go" id="bResume" type="button">Continuar</button>
+    </div>
+  </div>
+  <div id="photoBar" hidden><span class="kbd">WASD move · + e − zoom</span><span class="tch">Modo foto</span><button id="bPhotoSave" type="button">Guardar foto</button><button id="bPhotoExit" type="button">Sair</button></div>
+  <div class="ov" id="dlg" hidden>
+    <div class="dbox"><canvas id="dlgPort"></canvas><div class="dbody"><h3 id="dlgName"></h3><p id="dlgText"></p><div id="dlgBtns"></div></div></div>
+  </div>
+  <div class="ov" id="end" hidden>
+    <div class="card"><h2 id="endT"></h2><p id="endP"></p><p class="small" id="endS"></p><button class="go" id="bEnd" type="button">Continuar a jogar</button></div>
+  </div>
+</main>
+<script src="js/core.js"></script>
+<script src="js/city.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/world.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/missions2.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
