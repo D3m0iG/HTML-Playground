@@ -116,7 +116,7 @@ function gate(S, c) {
     if (mini !== S.mini) { const d = SIZE - MINI; for (const b of S.b) if (b.g > 0) b.y += mini ? d : -d; S.mini = mini; }
   }
   else if (c === 'L' || c === 'X' || c === 'I') S.gs = c === 'L' ? 0.55 : c === 'X' ? 1.5 : 1;
-  else if (c === 'D') { if (S.b.length < 2) S.b.push({ ...S.b[0], g: -S.b[0].g, vy: 0, ground: false }); }
+  else if (c === 'D') { if (S.b.length < 2) S.b.push({ ...S.b[0], g: -S.b[0].g, vy: 0, ground: false, rope: null, slam: false }); }
   else if (c === 'd') S.b.length = 1;
   else if (c === 'z' || c === 'Z') S.zoom = c === 'z' ? 0.72 : 1;
   else if (c === 'R' || c === 'r') S.mirror = (c === 'R') !== !!(S.mods && S.mods.mirror);
@@ -317,6 +317,7 @@ function step(L, S, held) {
     for (let gi = Math.floor(S.x / T); gi < Math.floor(P.x / T); gi++)
       if (L.gates[gi] && !S.used.includes(-gi - 1)) { S.used.push(-gi - 1); for (const c of L.gates[gi]) gate(S, c); }
     S.x = P.x; P.k.y = P.y;
+    for (const o of S.b) if (o !== P.k) o.y = o.g > 0 ? FLOOR - sizeOf(S) : L.ceil;     // a second body lands on its own floor / ceiling
   }
   if (S.chase !== null) {                  // the chaser wall never drops more than CHASE_MAX behind
     S.chase = Math.max(S.chase + CHASE_V * dt, S.x - CHASE_MAX);
@@ -370,8 +371,8 @@ function solve(L, { maxNodes = 600000, allCoins = false, coin, mods, start, toX 
       }
       far = Math.max(far, N.x);
       const key = Math.round(N.x) + '|' + (N.held ? 1 : 0) + (N.click ? 1 : 0) + N.mode + got(N) +
-        N.keys.join('') + (N.shield ? 'S' : '') + (N.inv > 0 ? Math.round(N.inv * 40) : '') +
-        N.b.map(b => '|' + Math.round(b.y / 2) + ',' + Math.round(b.vy / 20) + ',' + b.g + (b.ground ? 'g' : '') + (b.dash ? 'd' : '') + (b.boost > 0 ? Math.round(b.boost * 40) : '') +
+        N.keys.join('') + (N.shield ? 'S' : '') + (N.inv > 0 ? Math.round(N.inv * 40) : '') + (N.slow > 0 ? 'T' + Math.ceil(N.slow * 20) : '') + N.gs +
+        N.b.map(b => '|' + Math.round(b.y / 2) + ',' + Math.round(b.vy / 20) + ',' + b.g + (b.ground ? 'g' : '') + (b.dash ? 'd' : '') + (b.slam ? 'm' : '') + (b.rope ? 'R' + Math.round(b.rope.ax) + '_' + Math.round(b.rope.ay) : '') + (b.boost > 0 ? Math.round(b.boost * 40) : '') +
           (b.fly ? 'F' : '') + (b.wait ? Math.round(b.wait * 240) : '') + (b.on === 'p' ? Math.round(Math.min(b.stand, SPRING_T) * 20) : '')).join('');
       if (seen.has(key)) continue;
       seen.add(key); stack.push(N);

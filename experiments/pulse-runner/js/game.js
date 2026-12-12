@@ -384,8 +384,9 @@ function addCheckpoint() {
 // Section loop (practice): repeat the stretch between the last checkpoint (or the start) and where you pressed LOOP.
 function loopBack(g) {
   g.loop.reps++; g.S = clone(g.loop.a); g.steps = g.loop.a.steps || 0; g.trail = [[], []]; g.fade = 0.4; g.parts = [];
-  g.lastN = Math.floor(g.S.t * songOf(g.L).bpm / 15);
+  g.lastN = Math.floor(g.S.t * songOf(g.L).bpm / 15); stopUser();
   if (g.S.chase !== null) g.S.chase = Math.min(g.S.chase, g.S.x - CHASE_GAP);
+  { const sv = G; G = g; comboReset(); G = sv; }
   const b = document.getElementById('loopBtn'); if (b) b.textContent = 'LOOP ' + g.loop.reps;
 }
 function toggleLoop() {
@@ -1258,7 +1259,7 @@ const ACTIONS = {
     const want = G.steps - 480, snap = [...G.rw].reverse().find(r => r.steps <= want) || G.rw[0];
     G.S = clone(snap.S); G.steps = snap.steps; if (snap.gh) { G.gh = clone(snap.gh); G.ghI = snap.ghI; }
     G.state = 'run'; G.acc = 0; G.trail = [[], []]; G.fade = 0.4; G.parts = []; G.rw = []; G.rwLeft--; held = false;
-    G.lastN = Math.floor(G.S.t * songOf(G.L).bpm / 15); comboReset();
+    G.lastN = Math.floor(G.S.t * songOf(G.L).bpm / 15); comboReset(); stopUser();
     const b = document.getElementById('rwBtn'); if (b) { b.textContent = 'REWIND 0'; b.disabled = true; }
     toast('Rewound 2 seconds');
   },
