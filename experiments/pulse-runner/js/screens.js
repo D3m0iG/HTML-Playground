@@ -301,12 +301,23 @@ function showMissions() {
     <p>Player level ${lv.lv} <progress max="${lv.need}" value="${lv.into}" aria-label="XP"></progress> ${lv.into} / ${lv.need} XP &middot; &#9670; ${save.shards} shards</p>
     <button class="alt" data-a="menu" autofocus>BACK</button>`);
 }
+// a grey silhouette of the level (how high things stand in each 1% slice), drawn behind the crash bars
+function levelProfile(L) {
+  const n = L.cols.length; if (!n) return '';
+  let d = '';
+  for (let i = 0; i < 100; i++) {
+    let hgt = 0; for (let c = Math.floor(i * n / 100); c < Math.max(Math.floor((i + 1) * n / 100), Math.floor(i * n / 100) + 1); c++) hgt = Math.max(hgt, ((L.cols[c] || '').replace(/\.+$/, '').length));
+    if (hgt) d += `<rect x="${i}" y="${30 - Math.min(28, hgt * 3)}" width="1" height="${Math.min(28, hgt * 3)}" fill="#ffffff" opacity=".18"/>`;
+  }
+  return d;
+}
 function showDeaths() {
   screen = 'menu';
   const cards = allLevels().filter(L => peek(L.id).hist).map(L => {
     const h = peek(L.id).hist, mx = Math.max(1, ...h), tot = h.reduce((a, b) => a + b, 0), top = h.indexOf(Math.max(...h));
     return `<div class="card"><h3>${esc(L.name)}</h3>
       <svg viewBox="0 0 100 36" role="img" aria-label="Crashes by level percent; most at ${top * 5} to ${top * 5 + 5} percent">
+      ${levelProfile(L)}
       ${h.map((n, i) => `<rect x="${i * 5 + 0.5}" y="${30 - 28 * n / mx}" width="4" height="${28 * n / mx}" fill="${i === top ? '#ff2bd6' : '#22e6ff'}"/>`).join('')}
       <text x="0" y="36">0%</text><text x="100" y="36" text-anchor="end">100%</text></svg>
       <small>${tot} ${tot === 1 ? 'crash' : 'crashes'} &middot; most between ${top * 5}% and ${top * 5 + 5}%</small>

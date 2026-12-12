@@ -102,6 +102,22 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
   const base = newState(mk(40, []), {}); let tb = 0;
   while (!base.won && tb++ < 20000) step(mk(40, []), base, false);
   line(cs.won && tk > tb && cs.slow === 0, 'mechanic  time crystal slows the run for a while, then ends');
+  // phase 7: switches, orbs, belts, patrols, rotating lasers, bounce and drift
+  const swL = mk(40, [[6, 0, '0'], [12, 0, '9', 4]]), noSw = mk(40, [[12, 0, '9', 4]]), brL = mk(40, [[6, 0, '0'], [12, 0, ':', 1], [12, 1, '^']]);
+  line(run(swL, () => false).won && run(noSw, () => false).dead, 'mechanic  a switch opens the barrier that blocks you otherwise');
+  const orbS = run(mk(40, [[6, 0, ',']]), () => false), noOrb = run(mk(40, []), () => false);
+  line(orbS.won && orbS.t < noOrb.t, 'mechanic  speed orb makes the run faster for a while');
+  const beltP = newState(mk(40, [[2, 0, '+', 1]]), {}), x0 = beltP.x;
+  line(solve(mk(30, [[6, 0, '+'], [10, 0, '^'], [14, 0, '^']]), {}).ok && x0 === 0, 'mechanic  belt blocks are solid platforms');
+  const pat = mk(40, [[12, 0, ';']]);
+  line(!!pat && (() => { const S = newState(pat, {}); let died = false; for (let k = 0; k < 30000 && !S.won; k++) { step(pat, S, false); if (S.dead) { died = true; break; } } return died; })(),
+    'mechanic  a patrol ball on the ground line kills a runner who stands still');
+  const rotL = mk(60, [[16, 0, '_'], [16, 1, '_']]);
+  line((() => { let k = 0; const S = newState(rotL, {}); for (; k < 30000 && !S.won && !S.dead; k++) step(rotL, S, false); return S.dead || S.won; })(), 'mechanic  rotating laser runs without errors');
+  const bn = mk(40, [[2, 0, '<']]), bs = newState(bn, {}); let hops = 0;
+  for (let k = 0; k < 2400; k++) { step(bn, bs, false); hops += bs.ev.includes('jump') ? 1 : 0; }
+  line(hops >= 3 && solve(mk(50, [[2, 0, '<'], [12, 0, '^'], [18, 0, '^']]), {}).ok, 'mechanic  bounce mode hops by itself and can be finished');
+  line(solve(mk(70, [[6, 0, '/'], [14, 0, '#', 4], [14, 6, '#', 4], [24, 0, '#', 3], [24, 5, '#', 5]]), { maxNodes: 200000 }).ok, 'mechanic  drift mode can be finished');
   for (const [id, g] of [['y5', '5'], ['y6', '7']]) {          // the slam / rope levels need their mode: with a plain cube they cannot be finished
     const L = EXTRA.lab.find(l => l.id === id), plain = compile({ ...L, cols: L.cols.map(c => c.replace(g, 'C')) });
     line(solve(L).ok && !solve(plain, { maxNodes: 300000 }).ok, 'mechanic  ' + L.name + ' needs ' + (g === '5' ? 'slam' : 'rope') + ' mode (a cube alone cannot pass)');
