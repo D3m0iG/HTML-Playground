@@ -12,7 +12,7 @@ const save = Object.assign({ char: 0, hue: 186, trail: 1, music: 0.5, sfx: 0.6,
     fx: !matchMedia('(prefers-reduced-motion: reduce)').matches, stats: {}, totals: {}, ach: [], unl: 0, custom: [],
     // added with the meta layer; old saves simply get these defaults
     shards: 0, xp: 0, own: [], dfx: 'shatter', frm: '', fce: '', songPick: {}, camp: {}, mis: {}, theme: 'neon', cb: false, vib: false,
-    ghost: true, oneBest: 0, misTotal: 0, keys: {}, wt: {}, wk: {}, rec: false,
+    ghost: true, oneBest: 0, misTotal: 0, keys: {}, wt: {}, wk: {}, rec: false, gr: 0,
     // added with modes: endless best (tiles), two-player match counter, daily challenge records
     endBest: 0, duo: 0 },
   (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { return {}; } })());
@@ -25,6 +25,7 @@ for (const id of Object.keys(save.stats)) if (!save.stats[id] || typeof save.sta
 save.camp = Object.assign({ story: {}, end: 0 }, save.camp);
 if (!save.wt || typeof save.wt !== 'object' || Array.isArray(save.wt)) save.wt = {};
 save.rec = save.rec === true;
+save.gr = Number.isInteger(save.gr) && save.gr >= 0 ? Math.min(save.gr, 99999) : 0;
 if (!save.wk || typeof save.wk !== 'object' || Array.isArray(save.wk)) save.wk = {};
 for (const w of Object.keys(save.wk)) if (!/^\d{4}-W\d\d$/.test(w) || save.wk[w] !== true) delete save.wk[w];
 for (const w of Object.keys(save.wt)) if (!['0', '1', '2', '3'].includes(w) || !isFinite(+save.wt[w]) || +save.wt[w] <= 1 || +save.wt[w] >= 99999) delete save.wt[w]; else save.wt[w] = +save.wt[w];
@@ -64,14 +65,15 @@ const totalCoins = () => starLevels().reduce((n, L) => n + peek(L.id).coins.leng
 const maxCoins = () => starLevels().reduce((n, L) => n + L.coinsTotal, 0);
 const CHARS = ['player', 'player2', 'player3', 'player4', 'player5', 'player6', 'player7', 'player8', 'crown'];   // 'crown' = campaign reward, drawn in code
 const HUES = [186, 300, 110, 38, 265, 350];
-const TRAILS = ['None', 'Line', 'Sparks', 'Rainbow'];
+const GLOWS = HUES.concat([160, 20]);      // glow colours of the cube: the level palette plus two earned by feats
+const TRAILS = ['None', 'Line', 'Sparks', 'Rainbow', 'Comet'];
 const REQ = {      // what each item needs: c = coins collected, s = stars earned
   char: [null, null, { c: 3 }, { s: 2 }, { c: 6 }, { s: 6 }, { c: 10 }, { s: 12 }, { f: campDone, t: 'Finish The Signal' }],
-  hue: [null, null, null, { s: 1 }, { c: 5 }, { s: 9 }],
-  trail: [null, null, { c: 4 }, { s: 8 }],
+  hue: [null, null, null, { s: 1 }, { c: 5 }, { s: 9 }, { a: 'style' }, { a: 'goals' }],      // a = an achievement unlocks it
+  trail: [null, null, { c: 4 }, { s: 8 }, { a: 'boss' }],
 };
-const unlocked = r => !r || (r.f ? r.f() : r.c ? totalCoins() >= r.c : totalStars() >= r.s);
-const reqText = r => r.t || (r.c ? r.c + ' coins' : r.s + ' stars');
+const unlocked = r => !r || (r.a ? save.ach.includes(r.a) : r.f ? r.f() : r.c ? totalCoins() >= r.c : totalStars() >= r.s);
+const reqText = r => r.t || (r.a ? 'achievement ' + ((ACH.find(a => a[0] === r.a) || [])[1] || r.a) : r.c ? r.c + ' coins' : r.s + ' stars');
 const ACH = [
   ['first', 'First Finish', 'Finish any level', () => save.totals.wins >= 1],
   ['all', 'Full Circuit', 'Finish all 6 levels', () => LEVELS.every(L => peek(L.id).best >= 100)],
@@ -95,6 +97,12 @@ const ACH = [
   ['heart', 'Heartbreaker', 'Crash at 99% or more', () => save.totals.close >= 1, true],
   ['grit', 'Never Give Up', 'Crash 50 times on one level', () => Object.values(save.stats).some(s => s.hist && s.hist.reduce((a, b) => a + b, 0) >= 50), true],
   ['hat', 'Hat Trick', 'Finish 3 different levels on the first attempt', () => LEVELS.filter(L => peek(L.id).flawless).length >= 3, true],
+  // phase 10: these also unlock cosmetics (see REQ)
+  ['style', 'Showboat', 'Score STYLE 12 in one finished run', () => Object.values(save.stats).some(s => (s.sty || 0) >= 12)],
+  ['goals', 'Goal Getter', 'Complete 5 level goals', () => Object.values(save.stats).filter(s => s.gl).length >= 5],
+  ['boss', 'Warden Down', 'Beat the boss Core Warden', () => peek('y19').best >= 100],
+  ['lab', 'Lab Graduate', 'Finish every Pulse Lab level', () => EXTRA.lab.every(L => peek(L.id).best >= 100)],
+  ['tourney', 'Ghost Champion', 'Win a ghost race against 2 or more ghosts', () => save.gr >= 1],
 ];
 const tq = []; let tBusy = false;      // toasts wait in a queue so two achievements in one moment are both seen
 function toast(msg) { tq.push(msg); if (!tBusy) nextToast(); }
@@ -227,7 +235,7 @@ function startLevel(L, practice, from = 'levels', opts = {}) {
 }
 const pct = () => clamp(Math.floor(G.S.x / G.L.endX * 100), 0, 100);
 // only real runs of saved levels change the save file; zen runs and two-player matches never do
-const counts = () => G.from !== 'editor' && G.from !== 'shared' && G.from !== 'challenge' && G.from !== 'seed' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
+const counts = () => G.from !== 'editor' && G.from !== 'shared' && G.from !== 'challenge' && G.from !== 'race' && G.from !== 'seed' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
 const MOD_NAMES = { mini: 'MINI', flip: 'FLIP', speed: 'SPEED+1', mirror: 'MIRROR', shield: 'SHIELD', rewind: 'REWIND' };
 const modded = () => { const m = G.opts.mods || {}; return Object.keys(MOD_NAMES).some(k => m[k]); };      // no stars, medals, ghost
 const ghostable = () => counts() && !G.practice && !G.opts.mode && !modded();      // runs that may become the stored ghost
@@ -240,6 +248,7 @@ function attemptSetup() {
   G.rec = ghostable() ? [] : null; G.recH = false; G.gh = null;
   const st = peek(G.L.id), tog = G.opts.ghost ? ghostUnpack(G.opts.ghost) : save.ghost && !G.practice && !G.opts.start && !G.opts.bot && !modded() ? ghostUnpack(st.ghost) : null;
   if (tog) { G.gh = newState(G.L); G.ghT = tog; G.ghI = 0; }
+  G.ghs = Array.isArray(G.opts.ghosts) ? G.opts.ghosts.map((o, k) => ({ S: newState(G.L), T: ghostUnpack(o.g), I: 0, s: o.s, name: o.name, hue: save.hue + 70 * (k + 1) })) : null;     // ghost race
 }
 
 // optional video of the current attempt (no sound): the canvas is recorded and a download link appears when you win
@@ -281,7 +290,7 @@ function burst(x, y, hue, n, speed = 300, size = 6, list = G.parts) {
     list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, max: 0.9, hue, size: size * (0.6 + Math.random()) });
   }
 }
-const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', wt: 'MENU', seed: 'MENU', shared: 'MENU', challenge: 'MENU', endless: 'PLAY MENU', daily: 'PLAY MENU', weekly: 'MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
+const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', wt: 'MENU', seed: 'MENU', shared: 'MENU', challenge: 'MENU', race: 'GHOST RACE', endless: 'PLAY MENU', daily: 'PLAY MENU', weekly: 'MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
 // events every mode shares (also used by two-player matches, with p = that player's view)
 function fxEvent(e, S, p) {
   const b = S.b[0], s = sizeOf(S), at = (h, n, sp) => burst(S.x + s / 2, b.y + s / 2, h, n, sp, 6, p.parts);
@@ -353,6 +362,9 @@ function onEvent(e) {
         save.totals.wins++; track('wins'); track('coins', S.coins.length);
         extra = ` &middot; stars ${'&#9733;'.repeat(starsOf(G.L))}${'&#9734;'.repeat(3 - starsOf(G.L))}` + (S.gz.length ? ` &middot; style ${S.gz.length} (best ${Math.max(st.sty || 0, S.gz.length)})` : '');
         st.sty = Math.max(st.sty || 0, S.gz.length);
+        const goal = baseLevels().includes(G.L) ? levelGoal(G.L) : null;
+        if (goal && !st.gl && goalMet(goal, S)) { st.gl = true; addShards(10); extra += ' &middot; goal done! +10 shards'; }
+        else if (goal && !st.gl) extra += ' &middot; goal: ' + esc(goal.text);
         const cb = G.bestCombo >= 2 && S.coins.length >= G.L.coinsTotal ? Math.min(G.bestCombo - 1, 5) : 0;       // a full coin chain pays extra
         const sh = 5 + (first ? 15 : 0) + cb, xp = 40 + (first ? 60 : 0);
         addShards(sh); addXP(xp); reward = ` &middot; +${sh} shards, +${xp} XP` + (cb ? ` (coin chain bonus +${cb})` : '');
@@ -378,6 +390,12 @@ function onEvent(e) {
         }
       }
       checkProgress();
+    }
+    if (G.from === 'race' && G.ghs) {      // ghost race: your place among the ghosts by finishing time
+      const mine = G.steps, place = 1 + G.ghs.filter(o => o.s < mine).length;
+      title = place === 1 ? 'YOU WIN THE RACE' : 'RACE FINISHED';
+      extra = ` &middot; place ${place} of ${G.ghs.length + 1} &middot; ` + [{ name: 'You', s: mine }, ...G.ghs].sort((a, b) => a.s - b.s).map(o => esc(o.name) + ' ' + (o.s * DT).toFixed(2) + ' s').join(', ');
+      if (place === 1 && G.ghs.length >= 2 && !G.opts.bot) { save.gr++; checkProgress(); }
     }
     if (G.from === 'challenge') {      // a friend's ghost: compare the time of this attempt
       const mine = G.steps * DT, theirs = G.opts.ghostSteps * DT;
@@ -465,12 +483,13 @@ function updatePlay(dt) {
       while (g.ghI < g.ghT.length && g.ghT[g.ghI] <= g.steps) g.ghI++;
       step(g.L, g.gh, (g.ghI & 1) === 1); g.gh.ev.length = 0;
     }
+    if (g.ghs) for (const o of g.ghs) if (!o.S.dead && !o.S.won) { while (o.I < o.T.length && o.T[o.I] <= g.steps) o.I++; step(g.L, o.S, (o.I & 1) === 1); o.S.ev.length = 0; }
     step(g.L, S, inp);
     g.steps++;
     for (const e of S.ev) onEvent(e);
     if (g.loop && g.state === 'run' && g.S.x >= g.loop.end) loopBack(g);
     if (g.rwLeft && g.state === 'run' && !S.dead && g.steps % 12 === 0) {        // rewind: a snapshot every 50 ms, the last 2.5 s
-      g.rw.push({ S: clone(S), steps: g.steps, gh: g.gh ? clone(g.gh) : null, ghI: g.ghI }); if (g.rw.length > 50) g.rw.shift();
+      g.rw.push({ S: clone(S), steps: g.steps, gh: g.gh ? clone(g.gh) : null, ghI: g.ghI, ghs: g.ghs ? g.ghs.map(o => ({ S: clone(o.S), I: o.I })) : null }); if (g.rw.length > 50) g.rw.shift();
     }
     if (g.ck && g.state === 'run') while (g.ci < g.ck.length && g.ck[g.ci] + T + 8 < S.x) { if (!S.coins.includes(g.ckKey[g.ci])) g.combo = 0; g.ci++; }
   }
@@ -947,6 +966,12 @@ function drawScene(g, vw, dead) {
     g.gh.b.forEach(b => drawBody(b, g.gh, save.hue + 120, g.gh.t));
     ctx.restore();
   }
+  if (g.ghs && !dead) for (const o of g.ghs) {          // ghost race: every friend's run, with a name tag
+    if (o.S.dead || o.S.won) continue;
+    ctx.save(); ctx.globalAlpha = 0.38; o.S.b.forEach(b => drawBody(b, o.S, o.hue, o.S.t));
+    ctx.globalAlpha = 0.8; ctx.fillStyle = hsl(o.hue, 75); ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.save(); ctx.translate(o.S.x + 22, o.S.b[0].y - 10); if (g.mir < 0) ctx.scale(-1, 1); ctx.fillText(o.name, 0, 0); ctx.restore(); ctx.restore();
+  }
   if (!dead && S.teth && S.b.length > 1) {      // elastic link: a zigzag cord, red when it is close to snapping
     const a = S.b[0], c2 = S.b[1], d = Math.abs(c2.y - a.y), x0 = S.x + s / 2, n = 10;
     ctx.save(); glow(d > ELAS_SNAP * 0.8 ? hsl(0, 75) : hsl(200, 70), 10, 3); ctx.beginPath();
@@ -956,9 +981,10 @@ function drawScene(g, vw, dead) {
   if (!dead) S.b.forEach((b, k) => {
     if (b.sh) { ctx.save(); ctx.globalAlpha = 0.55; drawBody(b, S, 260, S.t); ctx.restore(); return; }     // the shadow: a dim violet copy
     const bh = (g.hue === undefined ? save.hue : g.hue) + k * 180, tr = g.trail[k], always = S.mode === 'ship' || S.mode === 'wave';
-    if ((always || save.trail === 1 || save.trail === 3) && tr.length > 1) {
+    if ((always || save.trail === 1 || save.trail === 3 || save.trail === 4) && tr.length > 1) {
       ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = S.mode === 'wave' ? 6 : 3;
       for (let n = 1; n < tr.length; n++) {
+        if (save.trail === 4) ctx.lineWidth = 2 + 14 * n / tr.length;      // comet: a tail that widens toward the cube
         ctx.strokeStyle = save.trail === 3 ? hsl(n * 10 + S.t * 200, 60, n / tr.length) : hsl(bh, 60, 0.7 * n / tr.length);
         ctx.beginPath(); ctx.moveTo(tr[n - 1].x, tr[n - 1].y); ctx.lineTo(tr[n].x, tr[n].y); ctx.stroke();
       }
@@ -1135,7 +1161,7 @@ function showLevels() {
     return `<div class="card"><h3>${esc(L.name)}</h3>
       <small>${custom ? (L.rating ? 'Custom level &middot; difficulty ' + L.rating + '/5 (bot estimate)' : 'Custom level &middot; not rated yet (CHECK in the editor)') : 'Difficulty ' + L.diff + '/5 &middot; ' + '&#9733;'.repeat(starsOf(L)) + '&#9734;'.repeat(3 - starsOf(L))}<br>
       Best ${st.best}% &middot; Practice ${st.pbest}% &middot; Coins ${'&#9679;'.repeat(st.coins.length)}${'&#9675;'.repeat(Math.max(0, L.coinsTotal - st.coins.length))}<br>
-      Trial ${st.tt ? fmtTime(st.tt) + ' ' + medalTag(m) : '--'}${L.hard ? ' &middot; Hard ' + (st.hb >= 100 ? '&#10003; cleared' : (st.hb || 0) + '%') : ''}</small>
+      ${!custom && levelGoal(L) ? `Goal: ${esc(levelGoal(L).text)} ${st.gl ? '&#10003;' : ''}<br>` : ''}Trial ${st.tt ? fmtTime(st.tt) + ' ' + medalTag(m) : '--'}${L.hard ? ' &middot; Hard ' + (st.hb >= 100 ? '&#10003; cleared' : (st.hb || 0) + '%') : ''}</small>
       <label class="sm">Music ${songSelect(L)}</label>
       <div class="row"><button data-a="play" data-i="${i}" ${i ? '' : 'autofocus'}>PLAY</button><button data-a="practice" data-i="${i}">PRACTICE</button>
       <button data-a="trial" data-i="${i}">TRIAL</button><button data-a="modsMenu" data-i="${i}">MODS</button>
@@ -1154,15 +1180,16 @@ function pickRow(kind, items, cur, body) {
   return items.map((it, i) => {
     const req = REQ[kind][i], ok = unlocked(req);
     return `<button class="${kind === 'hue' ? 'sw' : 'pick'}" data-a="${kind}" data-i="${i}" aria-pressed="${cur === i}" ${ok ? '' : 'disabled'}
-      aria-label="${kind} ${i + 1}${ok ? '' : ', locked: needs ' + reqText(req)}" ${kind === 'hue' ? `style="background:${hsl(it)}"` : ''}>${body(it)}${ok ? '' : `<span class="lock">${reqText(req)}</span>`}</button>`;
+      aria-label="${kind} ${i + 1}${ok ? '' : ', locked: needs ' + reqText(req)}" ${ok ? '' : `title="Needs ${reqText(req)}"`} ${kind === 'hue' ? `style="background:${hsl(it)}"` : ''}>${body(it)}${ok ? '' : `<span class="lock">${req.a ? 'feat' : reqText(req)}</span>`}</button>`;
   }).join('');
 }
 function showChars() {
   screen = 'menu';
   ui(`<h2>CHOOSE YOUR CUBE</h2><p>&#9733; ${totalStars()} stars &nbsp; &#9679; ${totalCoins()} coins &nbsp; Frames, faces and crash effects are in the SHOP.</p>
     <div class="row">${pickRow('char', CHARS, save.char, n => `<img src="${n === 'crown' ? iconURL('crown', '', '') : 'assets/' + n + '.png'}" alt="">`)}</div>
-    <p>Glow colour</p><div class="row">${pickRow('hue', HUES, HUES.indexOf(save.hue), () => '')}</div>
+    <p>Glow colour</p><div class="row">${pickRow('hue', GLOWS, GLOWS.indexOf(save.hue), () => '')}</div>
     <p>Trail</p><div class="row">${pickRow('trail', TRAILS, save.trail, n => `<b class="tr">${n}</b>`)}</div>
+    <p><small>Items marked "feat" are earned with an achievement (see STATS).</small></p>
     <button class="alt" data-a="menu" autofocus>DONE</button>`);
 }
 function showStats() {
@@ -1405,8 +1432,8 @@ const ACTIONS = {
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Full screen is not available here'));
   },
   char(i) { save.char = +i; persist(); showChars(); },
-  hue(i) { save.hue = HUES[+i]; persist(); showChars(); },
-  trail(i) { save.trail = +i; persist(); showChars(); },
+  hue(i) { if (unlocked(REQ.hue[+i]) && GLOWS[+i] !== undefined) save.hue = GLOWS[+i]; persist(); showChars(); },
+  trail(i) { if (unlocked(REQ.trail[+i]) && TRAILS[+i]) save.trail = +i; persist(); showChars(); },
   play(i) { startLevel(allLevels()[i], false); },
   trial(i) { startLevel(allLevels()[i], false, 'levels', { mode: 'tt' }); },
   practice(i) { startLevel(allLevels()[i], true); },
@@ -1425,12 +1452,12 @@ const ACTIONS = {
   exit() {
     recDrop();
     if (counts()) persist();
-    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, wt: showWorldTrials, seed: showPlayHub, shared: showMenu, challenge: showMenu, endless: showPlayHub, weekly: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
+    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, wt: showWorldTrials, seed: showPlayHub, shared: showMenu, challenge: showMenu, race: showRace, endless: showPlayHub, weekly: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
   },
   rewind() {
     if (!G || !G.rwLeft || !G.rw.length || (G.state !== 'run' && G.state !== 'dead')) return;
     const want = G.steps - 480, snap = [...G.rw].reverse().find(r => r.steps <= want) || G.rw[0];
-    G.S = clone(snap.S); G.steps = snap.steps; if (snap.gh) { G.gh = clone(snap.gh); G.ghI = snap.ghI; }
+    G.S = clone(snap.S); G.steps = snap.steps; if (snap.gh) { G.gh = clone(snap.gh); G.ghI = snap.ghI; } if (snap.ghs && G.ghs) snap.ghs.forEach((o, k) => { G.ghs[k].S = clone(o.S); G.ghs[k].I = o.I; });
     G.state = 'run'; G.acc = 0; G.trail = [[], []]; G.fade = 0.4; G.parts = []; G.rw = []; G.rwLeft--; held = false;
     G.lastN = Math.floor(G.S.t * songOf(G.L).bpm / 15); comboReset(); stopUser();
     const b = document.getElementById('rwBtn'); if (b) { b.textContent = 'REWIND 0'; b.disabled = true; }

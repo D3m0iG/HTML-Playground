@@ -133,6 +133,20 @@ function weekMissions(wk) {
   return out;
 }
 
+// ---------- level goals: one extra goal per built-in level ----------
+// STYLE targets were measured on the search bot's own winning run (tools/test.js checks that the bot still reaches each one).
+const GOAL_STY = { l1: 4, l2: 6, l3: 7, l4: 4, l5: 3, l6: 5, e1: 10, e2: 12, e3: 12, b4: 12, y1: 5, y2: 4, y3: 5, y4: 6, y5: 5, y6: 10, y10: 3, y11: 4, y12: 5,
+  y13: 4, y15: 5, y16: 7, y17: 8, y18: 4, y19: 12, t_cube: 4, t_ball: 4, t_wave: 4, t_blink: 3, t_flutter: 4, t_glider: 4, t_magnet: 3, b1: 5, b2: 5, b3: 12, x2: 8, x3: 6 };
+function levelGoal(L) {
+  if (!L || typeof L.id !== 'string') return null;
+  let h = 0; for (const ch of L.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const n = GOAL_STY[L.id];
+  if (n && (h % 2 || !L.coinsTotal)) return { k: 'sty', n, text: 'Score STYLE ' + n + ' in one run (skim close past spikes)' };
+  if (L.coinsTotal) return { k: 'coins', n: L.coinsTotal, text: 'Finish one run with all ' + L.coinsTotal + ' coins' };
+  return null;
+}
+const goalMet = (g, S) => !!g && (g.k === 'sty' ? S.gz.length >= g.n : S.coins.length >= g.n);
+
 // ---------- ghosts: the held-input toggles of a run, as base-36 deltas ----------
 const ghostPack = tog => tog.map((v, i) => (v - (tog[i - 1] || 0)).toString(36)).join(',');
 function ghostUnpack(s) {
@@ -244,12 +258,12 @@ function cleanSave(w) {
   const bool = (v, d) => typeof v === 'boolean' ? v : d;
   const ids = (a, n, ok) => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string' && /^[a-z][a-z0-9_]{0,23}$/i.test(x) && (!ok || ok(x))))].slice(0, n) : [];
   const out = {
-    char: int(o.char, 0, CHARS.length - 1), hue: HUES.includes(o.hue) ? o.hue : HUES[0], trail: int(o.trail, 0, 3, 1),
+    char: int(o.char, 0, CHARS.length - 1), hue: GLOWS.includes(o.hue) ? o.hue : HUES[0], trail: int(o.trail, 0, TRAILS.length - 1, 1),
     music: num(o.music, 0, 1, 0.5), sfx: num(o.sfx, 0, 1, 0.6), fx: bool(o.fx, true), unl: int(o.unl, 0, 99),
     shards: int(o.shards, 0, 1e7), xp: int(o.xp, 0, 1e8), own: ids(o.own, 40, x => SHOP.some(s => s.id === x)),
     dfx: SHOP.some(s => s.kind === 'death' && s.v === o.dfx) ? o.dfx : 'shatter', frm: SHOP.some(s => s.kind === 'frame' && s.v === o.frm) ? o.frm : '',
     fce: SHOP.some(s => s.kind === 'face' && s.v === o.fce) ? o.fce : '', theme: THEMES[o.theme] ? o.theme : 'neon',
-    cb: bool(o.cb, false), vib: bool(o.vib, false), port: bool(o.port, false), ghost: bool(o.ghost, true), oneBest: int(o.oneBest, 0, 99999), misTotal: int(o.misTotal, 0, 99999), wt: {}, wk: {}, rec: bool(o.rec, false),
+    cb: bool(o.cb, false), vib: bool(o.vib, false), port: bool(o.port, false), ghost: bool(o.ghost, true), oneBest: int(o.oneBest, 0, 99999), misTotal: int(o.misTotal, 0, 99999), wt: {}, wk: {}, rec: bool(o.rec, false), gr: int(o.gr, 0, 99999),
     ach: ids(o.ach, 60), stats: {}, totals: {}, songPick: {}, keys: {}, custom: [], mis: { wk: '', p: {}, done: [] },
     camp: { story: {}, end: o.camp && o.camp.end ? 1 : 0, mig: o.camp && o.camp.mig ? 1 : 0, old: o.camp && Array.isArray(o.camp.old) ? o.camp.old.filter(x => x === 'n3' || x === 'n5') : [] },
     endBest: int(o.endBest, 0, 1e7), duo: int(o.duo, 0, 1e7), daily: { days: {}, last: '', streak: 0, top: 0 },
@@ -271,7 +285,7 @@ function cleanSave(w) {
     if (Array.isArray(s.coins)) r.coins = [...new Set(s.coins.map(v => int(v, 0, 70000, -1)).filter(v => v >= 0))].slice(0, 40);
     if (s.flawless) r.flawless = true;
     if (+s.tt > 0) r.tt = num(s.tt, 0.1, 36000); if (s.medal) r.medal = int(s.medal, 0, 3);
-    if (s.hb) r.hb = int(s.hb, 0, 100); if (s.sty) r.sty = int(s.sty, 0, 9999);
+    if (s.hb) r.hb = int(s.hb, 0, 100); if (s.sty) r.sty = int(s.sty, 0, 9999); if (s.gl === true) r.gl = true;
     if (Array.isArray(s.hist) && s.hist.length === 20) r.hist = s.hist.map(v => int(v, 0, 65535));
     if (typeof s.ghost === 'string' && ghostUnpack(s.ghost)) { r.ghost = s.ghost; r.gc = int(s.gc, 0, 12); r.gs = int(s.gs, 0, 1e7); }
     out.stats[id] = r;

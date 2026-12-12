@@ -156,6 +156,7 @@ function showPlayHub() {
     <button data-a="worldTrials">WORLD TRIALS<small class="blk">a whole world against the clock</small></button>
     <button data-a="weekly">WEEKLY RULE<small class="blk">a level with a special rule, new every week</small></button>
     <button data-a="seed">SEED LEVEL<small class="blk">a random level from any word</small></button>
+    <button data-a="race">GHOST RACE<small class="blk">race several friends' ghosts at once</small></button>
     <button data-a="musicLevel">MUSIC LEVEL<small class="blk">build a level from your own song</small></button></div>
     <div class="col"><button data-a="daily">DAILY CHALLENGE<small class="blk">${today ? 'today: best ' + today.b + '%' : 'a new level every day'} &middot; streak ${streakNow()}</small></button>
     <button data-a="endless">ENDLESS<small class="blk">best distance ${save.endBest}</small></button>
@@ -426,17 +427,45 @@ function showRecords() {
     <div class="row"><button class="alt" data-a="stats" autofocus>BACK</button></div>`);
 }
 const chEncode = o => linkSafe(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));
+// a challenge code (the part after #ch=) -> { L, g, s } or null: a built-in level, a ghost that unpacks, a sane number of steps
+function chDecode(code) {
+  try {
+    if (typeof code !== 'string' || code.length > 30000 || !/^[A-Za-z0-9_-]*$/.test(code)) return null;
+    const o = JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g, '+').replace(/_/g, '/'))))), L = typeof o.l === 'string' && baseLevels().find(x => x.id === o.l);
+    const g = ghostUnpack(o.g);
+    if (!L || !g || !g.length || !Number.isInteger(o.s) || o.s < 1 || o.s > 200000) return null;
+    return { L, g: o.g, s: o.s };
+  } catch (e) { return null; }
+}
+// ghost race: paste up to 4 challenge links for the same level (and add your own best run) and race all of them at once
+function showRace() {
+  screen = 'menu'; G = null; hud('');
+  ui(`<h2>GHOST RACE</h2><p>Paste up to 4 challenge links from friends, one per line, all for the same level. You race every ghost at once and see your place.</p>
+    <textarea id="raceLinks" rows="5" aria-label="Challenge links, one per line" placeholder="One challenge link per line"></textarea>
+    <label><input type="checkbox" id="raceMine" checked> Add my own best run on that level</label>
+    <p><small>Make a link in STATS &rarr; RECORDS &rarr; CHALLENGE. Nothing is uploaded: each run is inside its link. Race results are not saved, except the Ghost Champion achievement.</small></p>
+    <div class="row"><button data-a="raceGo">RACE</button><button class="alt" data-a="playHub">BACK</button></div>`);
+}
+function raceGo() {
+  const lines = (document.getElementById('raceLinks').value || '').split(/\s+/).filter(Boolean).slice(0, 4), mine = document.getElementById('raceMine').checked;
+  const list = []; let L = null;
+  for (const ln of lines) {
+    const k = ln.indexOf('#ch='), d = chDecode(k >= 0 ? ln.slice(k + 4) : ln);
+    if (!d) return toast('Line ' + (lines.indexOf(ln) + 1) + ' is not a valid challenge link');
+    if (L && d.L !== L) return toast('All links must be for the same level');
+    L = d.L; list.push({ g: d.g, s: d.s, name: 'Ghost ' + (list.length + 1) });
+  }
+  if (!L) return toast('Paste at least one challenge link');
+  const st = peek(L.id);
+  if (mine && typeof st.ghost === 'string' && st.gs && ghostUnpack(st.ghost)) list.push({ g: st.ghost, s: st.gs, name: 'Your best' });
+  startLevel(L, false, 'race', { ghosts: list });
+}
 function openChallenge() {
   const code = location.hash.slice(4);
   if (screen === 'play' || ED || document.body.classList.contains('editing')) return toast('Finish what you are doing, then open the challenge link again');
   history.replaceState(null, '', location.pathname + location.search);
-  try {
-    if (code.length > 30000 || !/^[A-Za-z0-9_-]*$/.test(code)) throw 0;
-    const o = JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g, '+').replace(/_/g, '/'))))), L = typeof o.l === 'string' && baseLevels().find(x => x.id === o.l);
-    const g = ghostUnpack(o.g);
-    if (!L || !g || !g.length || !Number.isInteger(o.s) || o.s < 1 || o.s > 200000) throw 0;
-    pendingCh = { L, g: o.g, s: o.s };
-  } catch (e) { return toast('That challenge link is not valid'); }
+  pendingCh = chDecode(code);
+  if (!pendingCh) return toast('That challenge link is not valid');
   screen = 'menu'; G = null; hud('');
   ui(`<h2>CHALLENGE</h2><p>Race a friend's best run on <b>${esc(pendingCh.L.name)}</b>. Their time: ${(pendingCh.s * DT).toFixed(2)} s.</p>
     <p><small>Your run is not saved. The ghost is theirs.</small></p>
@@ -453,7 +482,7 @@ const SCREEN_ACTIONS = {
     const lb = document.getElementById('loopBtn'); if (lb) { lb.textContent = 'LOOP 0'; lb.setAttribute('aria-pressed', 'true'); }
     toast('Looping the part where you crash most. Press LOOP to stop');
   },
-  records: showRecords, chPlay() { if (pendingCh) startLevel(pendingCh.L, false, 'challenge', { ghost: pendingCh.g, ghostSteps: pendingCh.s }); },
+  race: showRace, raceGo, records: showRecords, chPlay() { if (pendingCh) startLevel(pendingCh.L, false, 'challenge', { ghost: pendingCh.g, ghostSteps: pendingCh.s }); },
   chLink(id) {
     const s = peek(id); if (!levelById(id) || typeof s.ghost !== 'string' || !s.gs) return;
     const url = location.href.split('#')[0] + '#ch=' + chEncode({ l: id, g: s.ghost, s: s.gs }), long = url.length > 2000;

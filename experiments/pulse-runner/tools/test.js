@@ -187,6 +187,17 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
   line(eS.teth && g1 < g0 && !eS.dead, 'mechanic  elastic link pulls two ships closer than without it');
   const ph = mk(30, [[5, 0, 'ß'], [10, 0, 'ß']]);
   line(run10(ph, () => false).ph === 2, 'mechanic  boss phase gates count up');
+  { // level goals: every STYLE target is reached by the bot's own winning run
+    const src = require('fs').readFileSync(__dirname + '/../js/meta.js', 'utf8'), tbl = Function('return ' + src.match(/const GOAL_STY = (\{[^}]*\})/)[1])();
+    const all = [...LEVELS, ...Object.values(EXTRA).flat()], bad = [];
+    for (const [id, n] of Object.entries(tbl)) {
+      const L = all.find(l => l.id === id); if (!L) { bad.push(id + '?'); continue; }
+      const r = solve(L, { maxNodes: 600000 }); if (!r.ok) { bad.push(id + ' unsolved'); continue; }
+      const S = newState(L, {}); for (const ch of r.path) for (let q = 0; q < 6 && !S.won && !S.dead; q++) step(L, S, ch === '1');
+      if (!S.won || S.gz.length < n) bad.push(id + ' ' + S.gz.length + '<' + n);
+    }
+    line(!bad.length, 'goals     every STYLE goal is reached by the bot ' + bad.join(' '));
+  }
   line(sim.tempoOf([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]) === 120 && sim.tempoOf([0, 3]) === 0 && compile({ cols: ['A', 'E'], bpm: 90 }).bpm === 90 && sim.beatOf({ bpm: 120 }, 1.01) === 2, 'mechanic  tempo of a song from its beats, and a music level follows it');
   }
 }
