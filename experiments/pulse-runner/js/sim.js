@@ -16,16 +16,17 @@ const DRIFT_A = 900, DRIFT_MAX = 520, BOUNCE_V = 0.85, BOUNCE_DROP = 1000;   // 
 const ORB_T = 1.5, ORB_K = 1.35, BELT_F = 0.45, BELT_B = 0.35, ROT_R = 1.6 * T;   // speed orb, conveyor push, rotating laser radius
 const CLIMB_V = 330, SLIDE_V = 160;                 // wall block: hold to climb it, let go to slide down
 const ZONE_UP = 1.2, ZONE_DOWN = 0.8, ZONE_K = 0.5, KEY_T = 8, POGO_T = 0.4, NEAR = 5;   // speed ramp zone, timed key, pogo charge, near-miss margin
+const SWIM_A = 2600, SWIM_MAX = 330, ELAS_L = 4 * T, ELAS_K = 45, ELAS_SNAP = 9 * T, WJ_K = 1.05;   // water, elastic link of two bodies, wall-jump kick
 const MAG_G = 9000;                               // magnet: pull toward the surface it sticks to
 const ICE_DELAY = 0.12, SPRING_T = 0.6, CANNON_V = 1300, CANNON_G = 2400, WIND_A = 1500;
 const CHASE_V = SPEED * 0.9, CHASE_GAP = 4 * T, CHASE_MAX = 6 * T, INV_T = 0.5;   // chaser: slower than normal speed, faster than slow
 const BPMS = [128, 138, 150, 132, 144, 160, 136, 152];      // per song, must match SONGS in game.js
 const SPEEDS = { 1: 0.8, 2: 1, 3: 1.25, 4: 1.5 };
 const MODES = { C: 'cube', S: 'ship', B: 'ball', W: 'wave', H: 'hopper', K: 'blink', F: 'flutter', P: 'glider', N: 'magnet', 5: 'slam', 7: 'rope', '<': 'bounce', '/': 'drift', 'þ': 'pogo', 'ð': 'hook' };
-const GATES = '1234CSBWHKFmMDdgGzZRrPNUVw(){}LXI57</þð';   // full-height gates, triggered by crossing them
+const GATES = '1234CSBWHKFmMDdgGzZRrPNUVw(){}LXI57</þðßłŝ';   // full-height gates, triggered by crossing them
 const TRIGS = '%$';                               // invisible triggers: crossing them only emits an event
-const SOLIDS = '#=~fip[]Abye6+-9:?"\'';
-const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_?\\"\'&|`ç' + TRIGS + GATES;   // every character a level may contain
+const SOLIDS = '#=~fip[]Abye6+-9:?"\'ø';
+const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_?\\"\'&|`çøµæ' + TRIGS + GATES;   // every character a level may contain
 
 // Cell characters:  # block   ^ spike   v ceiling spike   s small spike   = moving platform   ~ blinking block
 //   f falling platform   x saw   l laser emitter (beam goes up to the next block)
@@ -41,14 +42,16 @@ const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_?\\"\'&|`ç' + TR
 //   " press-beat block (solid only while you press on an even beat)   ' release-beat block (solid only while you let go on an odd beat)
 //   & alternative portal exit (take it by pressing when you enter O)   | speed ramp zone (the longer you stay, up to 1.5x)   ` timed key (opens door 1 for 8 s)
 //   ç pulse coin (only counts while the blink phase is on)
+//   ø wall-jump block (slide down its side, each press kicks you up)   µ laser mirror (a beam that reaches it turns right)   æ water (hold to swim up)
 //   T time crystal (slows everything for 2 s)   6 frail block (a slam breaks it)   8 swing node (rope anchor)
 // Gates:  1-4 speed   C S B W H K F P N mode   m/M mini/normal   D/d dual/single   G/g gravity up/down
 //         z/Z zoom out/normal   R/r mirror on/off   U/V/w wind up/down/off   ( ) dark on/off   { } chaser on/off   L/X/I low / heavy / normal gravity   5 slam mode   7 rope mode   < bounce mode   / drift mode   þ pogo mode (hold in the air to charge the next bounce)   ð hook mode (press in the air to be pulled to the next swing node)
+//         ß boss phase (next phase of the boss)   ł elastic link (two bodies pull each other; too far apart and it snaps)   ŝ shadow (a mirrored copy that must also survive)
 
 const platOff = t => Math.sin(t * 2.2) * T;       // moving platforms: one tile up and down
 const blinkOn = t => Math.floor(t / 0.5) % 2 === 0;
 const laserOn = (t, i) => Math.floor((t + i * 0.13) / 0.6) % 2 === 0;
-const beatOf = (L, t) => Math.floor(t * BPMS[L.song || 0] / 60);
+const beatOf = (L, t) => Math.floor(t * (L.bpm || BPMS[L.song || 0]) / 60);   // L.bpm: a music level follows the tempo of its own file
 
 // A level is drawn as segments of text rows (top row first); they are joined left to right
 // into columns stored bottom-up, which is also the format the editor saves.
@@ -66,7 +69,7 @@ function compile(L) {
   L.rows = Math.max(9, Math.min(18, L.rows || 9, 18), ...L.cols.map(c => c.length));
   L.rows = Math.min(18, L.rows);
   L.ceil = FLOOR - L.rows * T;
-  L.gates = {}; L.lasers = {}; L.rots = {}; L.hues = []; L.coinsTotal = 0; L.endX = 0;
+  L.gates = {}; L.lasers = {}; L.hb = {}; L.hbs = []; L.rots = {}; L.hues = []; L.coinsTotal = 0; L.endX = 0;
   L.cols.forEach((col, i) => {
     for (let j = 0; j < col.length; j++) {
       const c = col[j];
@@ -76,8 +79,12 @@ function compile(L) {
       else if (c === 'E' && !L.endX) L.endX = i * T;
       else if (c === '_') (L.rots[i] = L.rots[i] || []).push([i * T + T / 2, FLOOR - (j + 0.5) * T]);
       else if (c === 'l') {                        // beam runs from the emitter up to the next block (or the ceiling)
-        let k = j + 1; while (k < L.rows && !SOLIDS.includes(col[k] || '.')) k++;
+        let k = j + 1; while (k < L.rows && !SOLIDS.includes(col[k] || '.') && col[k] !== 'µ') k++;
         (L.lasers[i] = L.lasers[i] || []).push([j, k]);
+        if (col[k] === 'µ') {                       // a mirror turns the beam right, up to the next block (at most 40 columns)
+          let a = i + 1; while (a < Math.min(L.cols.length, i + 41) && !SOLIDS.includes((L.cols[a] || '')[k] || '.')) (L.hb[a] = L.hb[a] || []).push([k, i]), a++;
+          L.hbs.push([i, k, a]);
+        }
       }
     }
   });
@@ -92,7 +99,7 @@ function newState(L, mods) {
   const sp = mods.speed || 0;
   const S = { t: 0, x: 0, speed: SPEEDS[Math.max(1, Math.min(4, 2 + sp))], mode: 'cube', mini: false, zoom: 1, mirror: !!mods.mirror,
     held: false, click: false, dead: false, won: false, b: [newBody(L)], coins: [], used: [], fall: {}, ev: [],
-    mods, sp, gs: 1, zs: 0, zin: false, kt: 0, gz: [], flaw: true, sw: false, bst: 0, slow: 0, dt: DT, port: null, keys: [], shield: mods.shield ? 1 : 0, inv: 0, wind: 0, dark: false, chase: null };
+    mods, sp, ph: 0, teth: false, gs: 1, zs: 0, zin: false, kt: 0, gz: [], flaw: true, sw: false, bst: 0, slow: 0, dt: DT, port: null, keys: [], shield: mods.shield ? 1 : 0, inv: 0, wind: 0, dark: false, chase: null };
   if (mods.mini) gate(S, 'm');
   if (mods.flip) Object.assign(S.b[0], { g: -1, y: L.ceil });
   S.ev.length = 0;
@@ -103,7 +110,7 @@ const sizeOf = S => S.mini ? MINI : SIZE;
 
 function isSolid(L, S, i, j) {
   const c = (L.cols[i] || '')[j];
-  if (c === '#' || c === '=' || c === 'i' || c === 'p') return true;
+  if (c === '#' || c === '=' || c === 'i' || c === 'p' || c === 'ø') return true;
   if (c === '~') return blinkOn(S.t);
   if (c === 'f') { const t0 = S.fall[i * 32 + j]; return t0 === undefined || S.t - t0 <= FALL_DELAY; }
   if (c === '[' || c === ']') return !S.keys.includes(c === '[' ? 1 : 2) && !(c === '[' && S.kt > 0);
@@ -132,7 +139,10 @@ function gate(S, c) {
   }
   else if (c === 'L' || c === 'X' || c === 'I') S.gs = c === 'L' ? 0.55 : c === 'X' ? 1.5 : 1;
   else if (c === 'D') { if (S.b.length < 2) S.b.push({ ...S.b[0], g: -S.b[0].g, vy: 0, ground: false, rope: null, slam: false }); }
-  else if (c === 'd') S.b.length = 1;
+  else if (c === 'd') { S.b.length = 1; S.teth = false; }
+  else if (c === 'ß') { S.ph++; S.ev.push('phase'); return; }
+  else if (c === 'ł') S.teth = true;
+  else if (c === 'ŝ') { if (S.b.length < 2) S.b.push({ ...S.b[0], g: -S.b[0].g, vy: 0, ground: false, rope: null, slam: false, hk: null, fly: false, dash: false, sh: true }); }
   else if (c === 'z' || c === 'Z') S.zoom = c === 'z' ? 0.72 : 1;
   else if (c === 'R' || c === 'r') S.mirror = (c === 'R') !== !!(S.mods && S.mods.mirror);
   else if (S.b.length === 1) S.b[0].g = c === 'G' ? -1 : 1;   // gravity gates are ignored while dual
@@ -167,9 +177,15 @@ function stepBody(L, S, b, click) {
   if (!S.held || !b.ground) b.wait = 0;
   b.stand = b.ground && b.on === 'p' ? b.stand + dt : 0;
   if (b.dash && !S.held) b.dash = false;
-  if (b.fly) b.vy += b.g * CANNON_G * dt;              // cannon: a fixed arc, input is ignored until landing
+  b.wet = false;
+  for (let i = Math.floor(S.x / T); i <= Math.floor((S.x + s - 0.01) / T) && !b.wet; i++)
+    for (let j = Math.max(0, Math.floor((FLOOR - b.y - s) / T)); j <= Math.floor((FLOOR - b.y - 0.01) / T); j++) if ((L.cols[i] || '')[j] === 'æ') { b.wet = true; break; }
+  if (b.sh) b.vy = (L.ceil + FLOOR - S.b[0].y - s - b.y) / dt;     // shadow: always the mirror image of the first body
+  else if (b.fly) b.vy += b.g * CANNON_G * dt;              // cannon: a fixed arc, input is ignored until landing
   else if (b.dash) b.vy = 0;
-  else if (m === 'cube') {
+  else if (b.wet && m !== 'ship' && m !== 'wave' && m !== 'drift') {     // water: hold to swim up, let go to sink slowly
+    b.vy = Math.max(-SWIM_MAX, Math.min(SWIM_MAX, b.vy + (S.held ? -1 : 1) * b.g * SWIM_A * dt));
+  } else if (m === 'cube') {
     if (b.ground && S.held && (jk = groundJump(S, b))) { b.vy = -b.g * JUMP * jk; usedClick = true; S.ev.push('jump'); }
     b.vy += b.g * GRAV * gs * dt;
   } else if (m === 'slam') {                        // cube that can dive: a press in the air drops fast and breaks frail blocks
@@ -246,7 +262,7 @@ function stepBody(L, S, b, click) {
   } else if (m === 'ship') {
     b.vy = Math.max(-SHIP_MAX, Math.min(SHIP_MAX, b.vy + (S.held ? -1 : 1) * b.g * SHIP_A * dt));
   } else b.vy = (S.held ? -1 : 1) * b.g * SPEED * S.speed * (S.mini ? 2 : 1);   // wave: straight diagonals
-  if (S.wind && m !== 'wave' && !b.dash && !b.fly) b.vy += S.wind * WIND_A * dt;
+  if (S.wind && m !== 'wave' && !b.dash && !b.fly && !b.sh) b.vy += S.wind * WIND_A * dt;
   b.vy = Math.max(-1500, Math.min(1500, b.vy));
 
   const py = b.y, free = m === 'ship' || m === 'wave' || m === 'drift';
@@ -267,8 +283,13 @@ function stepBody(L, S, b, click) {
         if (c === '6' && b.slam && b.vy > 0 && b.g > 0 && py + s <= top + TOL) { S.used.push(key); S.ev.push('smash'); continue; }
         let landed = true;
         if (m === 'wave') { S.dead = true; landed = false; }
-        else if (b.vy >= 0 && py + s <= top + TOL && (b.g > 0 || free)) { b.y = top - s; b.vy = 0; b.ground = true; b.on = c; }
-        else if (b.vy <= 0 && py >= top + T - TOL && (b.g < 0 || free)) { b.y = top + T; b.vy = 0; b.ground = true; b.on = c; }
+        else if (b.vy >= 0 && py + s <= top + TOL && (b.g > 0 || free) && !(c === 'ø' && col[j + 1] === 'ø')) { b.y = top - s; b.vy = 0; b.ground = true; b.on = c; }
+        else if (b.vy <= 0 && py >= top + T - TOL && (b.g < 0 || free) && !(c === 'ø' && col[j - 1] === 'ø')) { b.y = top + T; b.vy = 0; b.ground = true; b.on = c; }
+        else if (c === 'ø' && m !== 'wave' && !b.sh) {       // wall jump: slide down the side; a press kicks you up
+          S.x = Math.min(S.x, left - s - 0.01); landed = false;
+          if (click) { b.vy = -b.g * JUMP * WJ_K * k; usedClick = true; S.ev.push('jump'); }
+          else if (b.vy * b.g > -SLIDE_V) b.vy = b.g * SLIDE_V;
+        }
         else if (c === '?' && m !== 'wave') { S.x = Math.min(S.x, left - s - 0.01); b.vy = S.held ? -b.g * CLIMB_V : b.g * SLIDE_V; landed = false; }
         else { S.dead = true; landed = false; }
         if (landed && c === 'f' && S.fall[key] === undefined) {      // the whole platform starts to drop
@@ -343,6 +364,10 @@ function stepBody(L, S, b, click) {
     const ls = L.lasers[i];
     if (ls && laserOn(S.t, i) && S.x + s > left + 18 && S.x < left + 30)
       for (const [j, k2] of ls) if (b.y < FLOOR - (j + 1) * T && b.y + s > FLOOR - k2 * T) S.dead = true;
+    for (const [k2, src] of L.hb[i] || []) {        // a beam turned by a mirror: a thin line across the row
+      const yc = FLOOR - (k2 + 0.5) * T;
+      if (laserOn(S.t, src) && b.y < yc + 5 && b.y + s > yc - 5) S.dead = true;
+    }
   }
   for (let ci = Math.floor((S.x - ROT_R) / T); ci <= Math.floor((S.x + s + ROT_R) / T); ci++) {      // rotating lasers: a bar through the centre, tested at points along it
     for (const [rx, ry] of L.rots[ci] || []) {
@@ -381,6 +406,11 @@ function step(L, S, held) {
   let used = false;
   for (let k = 0; k < n; k++) used = stepBody(L, S, S.b[k], click) || used;
   if (used) S.click = false;
+  if (S.teth && n > 1) {                   // elastic link: past its rest length the two bodies pull toward each other
+    const [a, c] = S.b, d = c.y - a.y, over = Math.abs(d) - ELAS_L;
+    if (Math.abs(d) > ELAS_SNAP) { S.dead = true; S.ev.push('snap'); }
+    else if (over > 0) { const f = Math.sign(d) * ELAS_K * over * dt; if (!a.sh && !a.ground) a.vy += f; if (!c.sh && !c.ground) c.vy -= f; }
+  }
   S.zs = S.zin ? Math.min(1, S.zs + dt / ZONE_UP) : Math.max(0, S.zs - dt / ZONE_DOWN);
   { const bb = S.b.find(b => b.ground && (b.on === '+' || b.on === '-')); if (bb) S.x = Math.max(0, S.x + (bb.on === '+' ? BELT_F : -BELT_B) * SPEED * S.speed * dt); }
   if (S.port) {                            // portal: jump ahead to the matching exit, applying the gates we skip over
@@ -442,8 +472,8 @@ function solve(L, { maxNodes = 600000, allCoins = false, coin, mods, start, toX 
       }
       far = Math.max(far, N.x);
       const key = Math.round(N.x) + '|' + (N.held ? 1 : 0) + (N.click ? 1 : 0) + N.mode + got(N) +
-        N.keys.join('') + (N.shield ? 'S' : '') + (N.inv > 0 ? Math.round(N.inv * 40) : '') + (N.slow > 0 ? 'T' + Math.ceil(N.slow * 20) : '') + N.gs + (N.sw ? 'W' : '') + (N.zs > 0 ? 'Z' + Math.round(N.zs * 10) : '') + (N.kt > 0 ? 'K' + Math.ceil(N.kt) : '') + (N.bst > 0 ? 'O' + Math.ceil(N.bst * 20) : '') +
-        N.b.map(b => '|' + Math.round(b.y / 2) + ',' + Math.round(b.vy / 20) + ',' + b.g + (b.ground ? 'g' : '') + (b.dash ? 'd' : '') + (b.ch > 0 ? 'c' + Math.round(b.ch * 20) : '') + (b.hk ? 'H' + Math.round(b.hk.ax) : '') + (b.slam ? 'm' : '') + (b.rope ? 'R' + Math.round(b.rope.ax) + '_' + Math.round(b.rope.ay) : '') + (b.boost > 0 ? Math.round(b.boost * 40) : '') +
+        N.keys.join('') + (N.shield ? 'S' : '') + (N.inv > 0 ? Math.round(N.inv * 40) : '') + (N.slow > 0 ? 'T' + Math.ceil(N.slow * 20) : '') + N.gs + (N.teth ? 'E' : '') + (N.sw ? 'W' : '') + (N.zs > 0 ? 'Z' + Math.round(N.zs * 10) : '') + (N.kt > 0 ? 'K' + Math.ceil(N.kt) : '') + (N.bst > 0 ? 'O' + Math.ceil(N.bst * 20) : '') +
+        N.b.map(b => '|' + (b.sh ? 'h' : '') + Math.round(b.y / 2) + ',' + Math.round(b.vy / 20) + ',' + b.g + (b.ground ? 'g' : '') + (b.dash ? 'd' : '') + (b.ch > 0 ? 'c' + Math.round(b.ch * 20) : '') + (b.hk ? 'H' + Math.round(b.hk.ax) : '') + (b.slam ? 'm' : '') + (b.rope ? 'R' + Math.round(b.rope.ax) + '_' + Math.round(b.rope.ay) : '') + (b.boost > 0 ? Math.round(b.boost * 40) : '') +
           (b.fly ? 'F' : '') + (b.wait ? Math.round(b.wait * 240) : '') + (b.on === 'p' ? Math.round(Math.min(b.stand, SPRING_T) * 20) : '')).join('');
       if (seen.has(key)) continue;
       seen.add(key); stack.push(N);
@@ -866,7 +896,8 @@ function seedLevel(text, diff = 3) {
 // Level from music: times = seconds of the beats/onsets found in a song. A spike (sometimes two) sits where the player will be at
 // that moment (speed 1 = 8.75 columns a second), at least 6 columns apart, a coin above every 6th one. The search bot has to finish it;
 // where it gets stuck the nearest obstacles are dropped until it can. Returns a compiled level, or null if nothing playable came out.
-function levelFromOnsets(times, name, id, song) {
+// bpm (optional, the tempo found in the file): beat blocks are added and they switch on the song's own beat.
+function levelFromOnsets(times, name, id, song, bpm) {
   const colOf = t => Math.round(t * SPEED / T), spots = [];
   let last = 10;
   for (const t of times.slice().sort((a, b) => a - b)) {
@@ -877,13 +908,13 @@ function levelFromOnsets(times, name, id, song) {
   if (spots.length < 3) return null;
   const items = () => {
     const it = [];
-    spots.forEach((c, n) => { it.push([c, 0, n % 3 === 2 ? '^^' : '^']); if (n % 6 === 5) it.push([c + 1, 3, '*']); });
+    spots.forEach((c, n) => { it.push([c, 0, n % 3 === 2 ? '^^' : '^']); if (n % 6 === 5) it.push([c + 1, 3, '*']); if (bpm && n % 2 === 1) it.push([c + 3, 0, n % 4 === 1 ? 'A' : 'b']); });
     const end = spots[spots.length - 1] + 14;
     it.push([end - 6, 0, 'h'], [end, 0, 'E']);
     return [end + 1, it];
   };
   for (let tries = 0; tries < 40; tries++) {
-    const [w, it] = items(), L = compile({ id, name, diff: 2, song: song || 0, bg: 0, pal: 0, cols: lay(w, it) });
+    const [w, it] = items(), L = compile({ id, name, diff: 2, song: song || 0, bg: 0, pal: 0, cols: lay(w, it), ...(bpm ? { bpm } : {}) });
     const r = solve(L, { maxNodes: 150000 });
     if (r.ok) return L;
     const cut = spots.findIndex(c => c >= r.column - 8);
@@ -892,6 +923,19 @@ function levelFromOnsets(times, name, id, song) {
     if (spots.length < 3) return null;
   }
   return null;
+}
+
+// Tempo of a song from its onset times: the most common gap between onsets (folded into 70..180 bpm), or 0 if unclear.
+function tempoOf(times) {
+  const votes = {};
+  for (let i = 1; i < times.length; i++) for (let k = i - 1; k >= Math.max(0, i - 4); k--) {
+    let b = 60 / (times[i] - times[k]); if (!(b > 0) || !isFinite(b)) continue;
+    while (b < 70) b *= 2; while (b > 180) b /= 2;
+    const r = Math.round(b); votes[r] = (votes[r] || 0) + 1;
+  }
+  let best = 0, bv = 0;
+  for (const r in votes) { const v = (votes[r - 1] || 0) + votes[r] * 2 + (votes[+r + 1] || 0); if (v > bv) { bv = v; best = +r; } }
+  return bv >= 6 ? best : 0;
 }
 
 // ---------- extra built-in levels ----------
@@ -972,6 +1016,15 @@ const EXTRA = {
     lvl('y15', 'Pogo & Hook', 4, 1, 2, 3, 130, [[6, 0, 'þ'], [14, 0, '^'], [20, 2, '*'], [28, 0, '^^'], [44, 0, 'C'], [52, 0, 'ð'], [58, 0, '^^^^^^^^'], [61, 3, '8'], [76, 1, '*'],
       [90, 0, '^'], [96, 0, '^^'], [100, 0, '*'], [110, 0, 'h'], [122, 0, 'E']],
       [{ i: 8, j: 5, text: 'Pogo: hold in the air to charge a higher bounce' }, { i: 54, j: 6, text: 'Hook: press in the air to be pulled to the post' }]),
+    // phase 10: wall jumps and laser mirrors, water, shadow and elastic link, a boss in four phases
+    lvl('y16', 'Wall Kick', 3, 2, 1, 4, 150, [[10, 0, '^'], [16, 0, 'ø', 3], [17, 0, '#', 3], [18, 3, '*'], [24, 0, '^^'], [32, 0, 'ø', 5], [33, 0, '#', 5], [41, 0, '^^'], [48, 0, 'l'], [48, 3, 'µ'], [50, 0, '^'], [58, 0, '#', 2], [62, 0, 'l'], [62, 1, 'µ'], [66, 3, '*'], [74, 0, '#', 2], [80, 0, '^^'], [90, 0, 'ø', 6], [91, 0, '#', 6], [92, 6, '*'], [97, 0, '^^'], [106, 0, 'l'], [106, 2, 'µ'], [111, 2, '#'], [114, 0, '#'], [118, 0, '^'], [134, 0, 'h'], [142, 0, 'E']],
+      [{ i: 12, j: 5, text: 'Wall-jump block: press against it to kick upward' }, { i: 46, j: 6, text: 'A mirror turns the laser beam sideways' }]),
+    lvl('y17', 'Deep Blue', 3, 3, 2, 1, 140, [[8, 0, '^'], [14, 0, 'æ'.repeat(30), 6], [20, 0, '^^^'], [26, 5, 'vvv'], [30, 3, '*'], [34, 0, '^^^^'], [40, 5, 'xx'], [52, 0, '^^'], [60, 0, 'æ'.repeat(26), 8], [66, 0, '^^^^^^'], [70, 4, '*'], [74, 6, 'vvvv'], [80, 0, '#', 3], [83, 6, '*'], [89, 0, '^^'], [100, 0, '^'], [110, 0, '^^'], [126, 0, 'h'], [134, 0, 'E']],
+      [{ i: 15, j: 7, text: 'In water, hold to swim up and let go to sink' }]),
+    lvl('y18', 'Shadow Pair', 4, 4, 5, 2, 150, [[6, 0, 'ŝ'], [14, 0, '^'], [20, 6, '*'], [24, 8, '#'], [30, 0, '^^'], [38, 7, '#'], [44, 0, 'd'], [50, 0, 'S'], [52, 0, 'D'], [53, 0, 'ł'], [60, 4, '#'], [66, 3, '*'], [72, 0, '^^^^'], [72, 8, 'vvvv'], [82, 3, '##'], [90, 0, 'd'], [92, 0, 'C'], [98, 0, '^'], [104, 0, '^^'], [106, 3, '*'], [112, 0, '^'], [134, 0, 'h'], [142, 0, 'E']],
+      [{ i: 4, j: 5, text: 'Your shadow copies you upside down: keep both safe' }, { i: 52, j: 5, text: 'Elastic link: the two ships pull each other' }]),
+    lvl('y19', 'Core Warden', 5, 7, 3, 0, 230, [[4, 0, '{'], [6, 0, 'ß'], [12, 0, '^'], [18, 0, '^^'], [24, 0, '#', 2], [30, 0, '^^'], [36, 3, '*'], [40, 0, '^^'], [50, 0, 'S'], [52, 0, 'ß'], [58, 0, '#', 3], [58, 6, '#', 3], [66, 0, '#', 2], [66, 5, '#', 4], [74, 3, '*'], [76, 0, '#', 4], [76, 7, '#', 2], [86, 0, '#', 2], [86, 5, '#', 4], [96, 0, 'C'], [100, 0, 'ß'], [104, 0, 'æ'.repeat(24), 6], [108, 0, '^^^^'], [114, 5, 'vv'], [118, 3, '*'], [122, 0, '^^^^'], [132, 0, 'l'], [132, 2, 'µ'], [138, 2, '#'], [141, 0, '#'], [146, 0, '^'], [152, 0, '^^'], [160, 0, 'ŝ'], [166, 0, '^'], [172, 0, '^^'], [180, 0, 'd'], [186, 0, '}'], [192, 0, 'ß'], [200, 0, 'h'], [212, 0, 'E']],
+      [{ i: 8, j: 5, text: 'Boss: survive every phase' }]),
   ],
   tutorials: [
     lvl('t_cube', 'Cube Basics', 1, 0, 0, 0, 135, [[14, 0, '^'], [26, 0, '^'], [26, 2, '*'], [38, 0, '^^'], [50, 0, '######'], [53, 1, '###'], [54, 2, '*'],
@@ -1046,5 +1099,5 @@ const EXTRA = {
   ],
 };
 
-if (typeof module !== 'undefined') module.exports = { seedLevel, levelFromOnsets, LEVELS, solve, compile, newState, step, stateAt, clone, T, EXTRA, lay,
+if (typeof module !== 'undefined') module.exports = { seedLevel, levelFromOnsets, tempoOf, LEVELS, solve, compile, newState, step, stateAt, clone, T, EXTRA, lay,
   CHUNKS, rng, endlessLevel, dailyLevel, BPMS, beatOf, rate, rateInfo, isSolid, verifyChunks, buildChunks, pickChunk };

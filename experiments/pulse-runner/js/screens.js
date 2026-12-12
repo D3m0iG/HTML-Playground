@@ -231,8 +231,9 @@ document.addEventListener('change', async e => {
   toast('Listening for beats...');
   await new Promise(r => setTimeout(r, 30));
   const times = findOnsets(buf), id = 'c' + Date.now(), nm = f.name.replace(/\.[^.]+$/, '').slice(0, 24) || 'Music level';
-  const L = levelFromOnsets(times, nm, id, 0);
+  const bpm = tempoOf(times), L = levelFromOnsets(times, nm, id, 0, bpm || undefined);
   if (!L) return toast('Not enough clear beats in that file');
+  if (bpm) toast('Tempo ' + bpm + ' bpm: the beat blocks switch on it');
   save.custom.push(compile(bare(L))); save.songPick[id] = -1; userAudio = { name: f.name.slice(0, 40), buf };
   checkProgress(); persist(); startLevel(save.custom[save.custom.length - 1], false, 'levels');
 });

@@ -231,6 +231,7 @@ function cleanLevel(o, id, withPal) {
   }
   const L = { id, name: String(o.name || 'Imported').slice(0, 24), song, bg: int(o.bg, 0, BGS.length - 1), pal: (withPal ? int(o.pal, 0, 99) : song) % HUES.length, rows: int(o.rows, 9, 18), cols: o.cols.slice() };
   if (texts && texts.length) L.texts = texts;
+  if (Number.isInteger(o.bpm) && o.bpm >= 60 && o.bpm <= 200) L.bpm = o.bpm;      // a music level keeps the tempo of its file
   if (withPal && Number.isInteger(o.rating) && o.rating >= 1 && o.rating <= 5) L.rating = o.rating;      // own saves only; links are rated again
   return L;
 }

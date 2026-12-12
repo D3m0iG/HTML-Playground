@@ -1170,7 +1170,7 @@ const TOOLS = [['#', 'Block'], ['^', 'Spike'], ['v', 'Ceiling spike'], ['s', 'Sm
 const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:?"\'[]'], ['Hazards', '^vsxl;_'], ['Jumps', 'jJoqau'], ['Items', '*\\çkn`@TOQ&8,0|'], ['Modes', 'CSBWHKFPN57</þð'],
   ['Gates', '1234mMDdGgzZRrUVw(){}LXI'], ['Decor', 'hc!>tYE'], ['Triggers', '%$']];
 const TOOL_ALWAYS = ['.', 'sel', 'txt'];
-const bare = L => ({ id: L.id, name: L.name, song: L.song || 0, bg: L.bg || 0, pal: L.pal || 0, rows: L.rows || 9, cols: L.cols.slice(),
+const bare = L => ({ id: L.id, name: L.name, song: L.song || 0, bg: L.bg || 0, pal: L.pal || 0, rows: L.rows || 9, cols: L.cols.slice(), bpm: L.bpm || undefined,
   texts: L.texts && L.texts.length ? L.texts.map(o => ({ i: o.i, j: o.j, text: o.text })) : undefined, rating: L.rating });
 
 // keep: a previous editor session to return to (after a test run), so undo history and scroll survive

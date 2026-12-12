@@ -169,5 +169,25 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
   line(ph.coinsTotal === 1 && phS.coins.length === 1 && phD.coins.length === 0, 'mechanic  phantom coin only counts while no crash has happened');
   const tx = compile({ cols: ['', 'E'], texts: [{ i: 0, j: 2, text: 'hi' }] });
   line(tx.texts.length === 1 && rate(LEVELS[0]) === rate(LEVELS[0]), 'mechanic  texts kept by compile, rate is deterministic');
+  { // phase 10
+  const run10 = (L, f, n = 9000) => { const S = newState(L, {}); for (let k = 0; k < n && !S.won && !S.dead; k++) step(L, S, f(S, k)); return S; };
+  const wj = mk(50, [[10, 0, 'ø', 5], [11, 0, '#', 5]]);
+  line(solve(wj, { maxNodes: 300000 }).ok && !run10(wj, () => true).won && !run10(wj, () => false).won, 'mechanic  wall-jump block: repeated presses climb it, holding or nothing does not');
+  const mi = mk(40, [[6, 0, 'l'], [6, 1, 'µ'], [16, 0, '#', 3]]), mi2 = mk(40, [[6, 0, 'l'], [16, 0, '#', 3]]);
+  line(mi.hbs.length === 1 && mi.hbs[0][2] === 16 && !mi2.hbs.length && run10(mi, () => false).dead && Math.floor(run10(mi, () => false).x / T) < 16, 'mechanic  a mirror turns a laser beam right up to the next block, and the beam kills');
+  const wa = mk(40, [[8, 0, 'æ'.repeat(13), 6], [12, 0, '^^^^^^']]), wS = newState(wa, {});
+  for (let k = 0; k < 400; k++) step(wa, wS, true);
+  line(solve(wa, { maxNodes: 300000 }).ok && !run10(wa, () => false).won && wS.b[0].wet && wS.b[0].y < 300, 'mechanic  water: holding swims up, six spikes are crossed only by swimming');
+  const sh = mk(60, [[4, 0, 'ŝ'], [14, 8, 'v'], [40, 0, 'd']]), shS = newState(sh, {});
+  for (let k = 0; k < 300; k++) step(sh, shS, false);
+  line(shS.b.length === 2 && shS.b[1].sh && Math.round(shS.b[1].y) === sh.ceil && run10(sh, () => false).dead && solve(sh, { maxNodes: 200000 }).ok, 'mechanic  shadow mirrors the body and dies on a ceiling spike unless you jump');
+  const el = mk(60, [[4, 0, 'S'], [5, 0, 'D'], [6, 0, 'ł'], [40, 0, 'd']]), el0 = mk(60, [[4, 0, 'S'], [5, 0, 'D'], [40, 0, 'd']]);
+  const gap = L => { const S = newState(L, {}); let m = 0; for (let k = 0; k < 600; k++) { step(L, S, k % 90 < 40); if (S.b.length > 1) m = Math.max(m, Math.abs(S.b[0].y - S.b[1].y)); } return [m, S]; };
+  const [g1, eS] = gap(el), [g0] = gap(el0);
+  line(eS.teth && g1 < g0 && !eS.dead, 'mechanic  elastic link pulls two ships closer than without it');
+  const ph = mk(30, [[5, 0, 'ß'], [10, 0, 'ß']]);
+  line(run10(ph, () => false).ph === 2, 'mechanic  boss phase gates count up');
+  line(sim.tempoOf([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]) === 120 && sim.tempoOf([0, 3]) === 0 && compile({ cols: ['A', 'E'], bpm: 90 }).bpm === 90 && sim.beatOf({ bpm: 120 }, 1.01) === 2, 'mechanic  tempo of a song from its beats, and a music level follows it');
+  }
 }
 process.exit(fail ? 1 : 0);
