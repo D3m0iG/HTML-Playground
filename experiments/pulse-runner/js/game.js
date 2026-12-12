@@ -528,6 +528,11 @@ function hueAt(L, x) {
   return h;
 }
 
+// a wooden-looking crate drawn in code, from y0 down h pixels (the caller translates to the cell)
+function drawBox(y0, h) {
+  ctx.fillStyle = hsl(32, 28); ctx.fillRect(2, y0, T - 4, h); glow(hsl(36, 70), 8, 3); ctx.strokeRect(2, y0, T - 4, h);
+  ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(4, y0 + 2); ctx.lineTo(T - 4, y0 + h - 2); ctx.moveTo(T - 4, y0 + 2); ctx.lineTo(4, y0 + h - 2); ctx.stroke();
+}
 // water cells, and pieces that sit inside a body of water (so the water does not show holes around them)
 const wetAt = (L, i, j) => { const at = (a, b) => (L.cols[a] || '')[b], c = at(i, j);
   return c === 'æ' || (!!c && c !== '.' && !SOLIDS.includes(c) && !GATES.includes(c) && (at(i, j + 1) === 'æ' || at(i, j - 1) === 'æ' || (at(i - 1, j) === 'æ' && at(i + 1, j) === 'æ'))); };
@@ -598,6 +603,8 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
         ctx.shadowBlur = 0; ctx.globalAlpha *= 0.4;
         if (c === 'f') { ctx.beginPath(); ctx.moveTo(8, 8); ctx.lineTo(24, 24); ctx.lineTo(18, 40); ctx.moveTo(24, 24); ctx.lineTo(40, 14); ctx.stroke(); }
         else ctx.strokeRect(10, 10, T - 20, T - 20);
+      } else if ((c === '^' || c === 's') && S && S.used.includes(key)) {     // a spike filled by a box: the box, flattened in the pit
+        ctx.translate(x, y); drawBox(T - 14, 14);
       } else if (c === '^' || c === 'v' || c === 's') {
         const base = c === 'v' ? y : y + T, tip = c === 'v' ? y + T - 4 : c === 's' ? y + T - 20 : y + 4, inset = c === 's' ? 12 : 4;
         ctx.beginPath(); ctx.moveTo(x + inset, base); ctx.lineTo(cx, tip); ctx.lineTo(x + T - inset, base); ctx.closePath();
@@ -728,6 +735,13 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
       } else if (c === '?') {                  // climbing wall: a block with grip ridges
         ctx.translate(x, y); ctx.fillStyle = hsl(hue, 10); ctx.fillRect(0, 0, T, T); glow(hsl(hue + 40, 60), 8); ctx.strokeRect(1, 1, T - 2, T - 2);
         ctx.shadowBlur = 0; ctx.beginPath(); for (let k = 10; k < T; k += 10) { ctx.moveTo(4, k); ctx.lineTo(T - 4, k - 5); } ctx.stroke();
+      } else if (c === '¤') {                  // box (until it is pushed away)
+        if (!(S && S.used.includes(key))) { ctx.translate(x, y); drawBox(0, T); }
+      } else if (c === 'œ') {                  // orbit node: a ring with its reach drawn faintly
+        const gone = S && S.used.includes(key);
+        ctx.globalAlpha = gone ? 0.25 : 0.9; glow(hsl(50, 80), 12, 3);
+        ctx.beginPath(); ctx.arc(cx, y + T / 2, 9 + pulse * 2, 0, 7); ctx.stroke();
+        ctx.globalAlpha *= 0.35; ctx.setLineDash([4, 8]); ctx.beginPath(); ctx.arc(cx, y + T / 2, ORB_R, 0, 7); ctx.stroke();
       } else if (c === 'ø') {                  // wall-jump block: a block with upward chevrons on its face
         ctx.translate(x, y); ctx.fillStyle = hsl(hue, 10); ctx.fillRect(0, 0, T, T); glow(hsl(160, 65), 8); ctx.strokeRect(1, 1, T - 2, T - 2);
         ctx.shadowBlur = 0; ctx.beginPath(); for (const k of [16, 32]) { ctx.moveTo(10, k + 6); ctx.lineTo(T / 2, k - 6); ctx.lineTo(T - 10, k + 6); } ctx.stroke();
@@ -965,6 +979,10 @@ function drawScene(g, vw, dead) {
     ctx.save(); ctx.globalAlpha = 0.32;
     g.gh.b.forEach(b => drawBody(b, g.gh, save.hue + 120, g.gh.t));
     ctx.restore();
+  }
+  if (S.pb) { ctx.save(); ctx.translate(S.pb.x, FLOOR - (S.pb.j + 1) * T); drawBox(0, T); ctx.restore(); }      // the box you are pushing
+  if (!dead) for (const b of S.b) if (b.orb) {          // orbit: a tether to the node
+    ctx.save(); glow(hsl(50, 80), 10, 2); ctx.beginPath(); ctx.moveTo(b.orb.cx, b.orb.cy); ctx.lineTo(S.x + s / 2, b.y + s / 2); ctx.stroke(); ctx.restore();
   }
   if (g.ghs && !dead) for (const o of g.ghs) {          // ghost race: every friend's run, with a name tag
     if (o.S.dead || o.S.won) continue;
@@ -1239,11 +1257,11 @@ const TOOLS = [['#', 'Block'], ['^', 'Spike'], ['v', 'Ceiling spike'], ['s', 'Sm
   ['m', 'Mini'], ['M', 'Big'], ['D', 'Dual'], ['d', 'Solo'], ['z', 'Zoom out'], ['Z', 'Zoom in'], ['R', 'Mirror'], ['r', 'Unmirror'],
   ['h', 'Colour change'], ['c', 'Crystal'], ['E', 'Finish'], ['.', 'Erase'], ['sel', 'Select columns'],
   ['i', 'Ice block'], ['p', 'Spring block'], ['A', 'Beat block A'], ['b', 'Beat block B'], ['[', 'Door 1'], [']', 'Door 2'],
-  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['&', 'Portal exit B'], ['|', 'Speed ramp'], ['`', 'Timed key'], ['ç', 'Pulse coin'], ['þ', 'Pogo'], ['ð', 'Hook'], ['"', 'Press-beat wall'], ["'", 'Release-beat wall'], ['?', 'Climbing wall'], ['\\', 'Phantom coin'], ['+', 'Belt forward'], ['-', 'Belt back'], ['0', 'Switch'], ['9', 'Barrier'], [':', 'Bridge'], [';', 'Patrol ball'], [',', 'Speed orb'], ['_', 'Rotating laser'], ['<', 'Bounce'], ['/', 'Drift'], ['6', 'Frail block'], ['8', 'Swing node'], ['ø', 'Wall-jump block'], ['µ', 'Laser mirror'], ['æ', 'Water'], ['ß', 'Boss phase'], ['ł', 'Elastic link'], ['ŝ', 'Shadow'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
+  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['&', 'Portal exit B'], ['|', 'Speed ramp'], ['`', 'Timed key'], ['ç', 'Pulse coin'], ['þ', 'Pogo'], ['ð', 'Hook'], ['"', 'Press-beat wall'], ["'", 'Release-beat wall'], ['?', 'Climbing wall'], ['\\', 'Phantom coin'], ['+', 'Belt forward'], ['-', 'Belt back'], ['0', 'Switch'], ['9', 'Barrier'], [':', 'Bridge'], [';', 'Patrol ball'], [',', 'Speed orb'], ['_', 'Rotating laser'], ['<', 'Bounce'], ['/', 'Drift'], ['6', 'Frail block'], ['8', 'Swing node'], ['ø', 'Wall-jump block'], ['œ', 'Orbit node'], ['¤', 'Box'], ['µ', 'Laser mirror'], ['æ', 'Water'], ['ß', 'Boss phase'], ['ł', 'Elastic link'], ['ŝ', 'Shadow'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
   ['U', 'Wind up'], ['V', 'Wind down'], ['w', 'Wind off'], ['(', 'Dark on'], [')', 'Dark off'], ['{', 'Chaser on'], ['}', 'Chaser off'],
   ['!', 'Light'], ['>', 'Arrow right'], ['t', 'Arrow up'], ['Y', 'Arrow down'], ['%', 'Shake trigger'], ['$', 'Flash trigger'], ['txt', 'Text']];
 // palette tabs: which tools each tab shows; Erase, Select and Text are always shown
-const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:?"\'[]øæ'], ['Hazards', '^vsxl;_µ'], ['Jumps', 'jJoqau'], ['Items', '*\\çkn`@TOQ&8,0|'], ['Modes', 'CSBWHKFPN57</þð'],
+const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:?"\'[]øæ¤'], ['Hazards', '^vsxl;_µ'], ['Jumps', 'jJoqau'], ['Items', '*\\çkn`@TOQ&8,0|œ'], ['Modes', 'CSBWHKFPN57</þð'],
   ['Gates', '1234mMDdGgzZRrUVw(){}LXIßłŝ'], ['Decor', 'hc!>tYE'], ['Triggers', '%$']];
 const TOOL_ALWAYS = ['.', 'sel', 'txt'];
 const bare = L => ({ id: L.id, name: L.name, song: L.song || 0, bg: L.bg || 0, pal: L.pal || 0, rows: L.rows || 9, cols: L.cols.slice(), bpm: L.bpm || undefined,

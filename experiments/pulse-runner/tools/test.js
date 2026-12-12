@@ -198,6 +198,13 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
     }
     line(!bad.length, 'goals     every STYLE goal is reached by the bot ' + bad.join(' '));
   }
+  { // orbit node and box
+    const runB = (L, f, n = 9000) => { const S = newState(L, {}); for (let k = 0; k < n && !S.won && !S.dead; k++) step(L, S, f(S, k)); return S; };
+    const it = [[12, 3, 'œ'], [16, 3, '######'], [16, 0, '^^^^^^^^^']], ob = mk(60, it), r = solve(ob, { maxNodes: 600000 });
+    line(r.ok && r.path.length * 6 < 2600 && !solve(mk(60, it.slice(1)), { maxNodes: 400000 }).ok, 'mechanic  orbit node flings you onto a ledge that cannot be reached without it (one use)');
+    const b1 = runB(mk(50, [[8, 0, '¤'], [18, 0, '^']]), () => false), b2 = runB(mk(50, [[8, 0, '¤'], [18, 0, '#']]), () => false), b0 = runB(mk(50, [[18, 0, '^']]), () => false);
+    line(b1.won && b1.bxn === 1 && b2.dead && b0.dead, 'mechanic  a pushed box fills the first spike, and pins you against a wall');
+  }
   line(sim.tempoOf([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]) === 120 && sim.tempoOf([0, 3]) === 0 && compile({ cols: ['A', 'E'], bpm: 90 }).bpm === 90 && sim.beatOf({ bpm: 120 }, 1.01) === 2, 'mechanic  tempo of a song from its beats, and a music level follows it');
   }
 }
