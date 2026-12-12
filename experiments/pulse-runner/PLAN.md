@@ -189,3 +189,11 @@ os novos y/e), órbita circular (os postos `8` do modo Rope cobrem o balanço).
   laser rotativo `_`; modos Bounce (`<`, salta sozinho, carregar no ar faz cair) e Drift (`/`, nave com inércia).
 - Níveis `y7`..`y10` no Pulse Lab (o bot acaba todos com as 3 moedas). Mapa de mortes com silhueta do nível; o editor salta para o ponto onde o bot encalha.
 - Não feito: salto de parede, moeda fantasma, missões por nível, desafio semanal com regra, GIF do replay, blocos ao ritmo do ficheiro de música.
+
+## Fase 8 — o que tinha ficado por fazer (feito)
+- Parede de escalar `?` (carregar sobe, largar escorrega), moeda fantasma `\` (só conta numa tentativa sem quedas), blocos de batida
+  mudos `"` / `'` (sólidos só se carregares / largares na batida certa).
+- Níveis `y11` Wall Run, `y12` Crossroads (duas estradas a sério: pad = estrada alta com 2 moedas, túnel = estrada baixa com 1),
+  `y13` Mute Beat.
+- Desafio semanal (um nível + uma regra, verificada pelo bot, +30 shards uma vez por semana) e gravação de vídeo opcional (webm, sem som).
+- Continua por fazer: sombra-espelho, co-op com dependência, órbita circular, missões por nível, blocos ao ritmo do ficheiro de música.

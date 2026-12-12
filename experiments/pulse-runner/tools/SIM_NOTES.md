@@ -100,3 +100,8 @@ endlessLevel dailyLevel lay lvl EXTRA`. No clash with game.js as of 2026-12-11.
 ## Phase 7 additions
 - Cells `0` switch (toggles S.sw), `9` barrier (solid while !sw), `:` bridge (solid while sw), `,` speed orb (S.bst, x1.35 for 1.5 s),
   `+`/`-` belts (push S.x while a body stands on them), `;` patrol ball, `_` rotating laser (L.rots), gates `<` bounce, `/` drift.
+
+## Phase 8 additions
+- `?` climbing wall: a side hit sets S.x back to the wall's left edge and vy to -CLIMB_V (held) or +SLIDE_V (released).
+- `\` phantom coin: counts only while S.flaw (game.js clears it after a crash in a normal run).
+- `"` / `'` beat walls: solid when (held and even beat) / (not held and odd beat).

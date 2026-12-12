@@ -23,8 +23,8 @@ const SPEEDS = { 1: 0.8, 2: 1, 3: 1.25, 4: 1.5 };
 const MODES = { C: 'cube', S: 'ship', B: 'ball', W: 'wave', H: 'hopper', K: 'blink', F: 'flutter', P: 'glider', N: 'magnet', 5: 'slam', 7: 'rope', '<': 'bounce', '/': 'drift' };
 const GATES = '1234CSBWHKFmMDdgGzZRrPNUVw(){}LXI57</';   // full-height gates, triggered by crossing them
 const TRIGS = '%$';                               // invisible triggers: crossing them only emits an event
-const SOLIDS = '#=~fip[]Abye6+-9:?';
-const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_?\\' + TRIGS + GATES;   // every character a level may contain
+const SOLIDS = '#=~fip[]Abye6+-9:?"\'';
+const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_?\\"\'' + TRIGS + GATES;   // every character a level may contain
 
 // Cell characters:  # block   ^ spike   v ceiling spike   s small spike   = moving platform   ~ blinking block
 //   f falling platform   x saw   l laser emitter (beam goes up to the next block)
@@ -37,6 +37,7 @@ const CELLS = '#^vs=~fxljJoqa*chE.kn[]ipuAb@!>tYyeOQT68+-09:;,_?\\' + TRIGS + GA
 //   + - conveyor (forward / back push while you stand on it)   0 switch   9 barrier (solid until the switch)   : bridge (solid after it)
 //   ; patrol (a spiked ball that moves up and down)   , speed orb (1.5 s faster)   _ rotating laser
 //   ? climbing wall (you cling to its side: hold = climb, release = slide)   \ phantom coin (only counts while you have not crashed this run)
+//   " press-beat block (solid only while you press on an even beat)   ' release-beat block (solid only while you let go on an odd beat)
 //   T time crystal (slows everything for 2 s)   6 frail block (a slam breaks it)   8 swing node (rope anchor)
 // Gates:  1-4 speed   C S B W H K F P N mode   m/M mini/normal   D/d dual/single   G/g gravity up/down
 //         z/Z zoom out/normal   R/r mirror on/off   U/V/w wind up/down/off   ( ) dark on/off   { } chaser on/off   L/X/I low / heavy / normal gravity   5 slam mode   7 rope mode   < bounce mode   / drift mode
@@ -103,6 +104,8 @@ function isSolid(L, S, i, j) {
   if (c === '~') return blinkOn(S.t);
   if (c === 'f') { const t0 = S.fall[i * 32 + j]; return t0 === undefined || S.t - t0 <= FALL_DELAY; }
   if (c === '[' || c === ']') return !S.keys.includes(c === '[' ? 1 : 2);
+  if (c === '"') return S.held && beatOf(L, S.t) % 2 === 0;      // mute blocks: solid only if you press on an even beat / let go on an odd beat
+  if (c === '\'') return !S.held && beatOf(L, S.t) % 2 === 1;
   if (c === '9') return !S.sw;
   if (c === ':') return S.sw;
   if (c === '6') return !S.used.includes(i * 32 + j);
@@ -920,6 +923,9 @@ const EXTRA = {
     lvl('y12', 'Crossroads', 3, 6, 4, 4, 130, [[14, 0, '^'], [20, 0, '^^'], [28, 0, 'j'], [30, 2, '##########################'], [34, 3, '*'], [38, 3, '^'], [44, 3, '*'], [50, 3, '^^'],
       [40, 0, '*'], [62, 0, '^'], [70, 0, '^^'], [90, 0, '^'], [110, 0, 'h'], [122, 0, 'E']],
       [{ i: 22, j: 5, text: 'Take the pad for the high road, or jump over it for the tunnel' }]),
+    lvl('y13', 'Mute Beat', 4, 7, 5, 3, 130, [[16, 0, '^'], [22, 0, '"', 3], [23, 0, '"', 3], [26, 0, '^'], [28, 2, '*'], [40, 0, "'", 3], [41, 0, "'", 3], [44, 0, '^'], [50, 1, '*'],
+      [64, 0, '^'], [70, 0, "'", 3], [71, 0, "'", 3], [74, 0, '^'], [90, 0, '^^'], [100, 0, '*'], [110, 0, 'h'], [122, 0, 'E']],
+      [{ i: 8, j: 5, text: 'Striped walls: pressing or not pressing decides, on the beat' }]),
   ],
   tutorials: [
     lvl('t_cube', 'Cube Basics', 1, 0, 0, 0, 135, [[14, 0, '^'], [26, 0, '^'], [26, 2, '*'], [38, 0, '^^'], [50, 0, '######'], [53, 1, '###'], [54, 2, '*'],
