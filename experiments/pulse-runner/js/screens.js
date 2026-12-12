@@ -152,7 +152,8 @@ function showPlayHub() {
   const today = save.daily.days[dayStr()];
   ui(`<h2>PLAY</h2><div class="row"><div class="col"><button data-a="camp" autofocus>THE SIGNAL<small class="blk">campaign &middot; ${campNodes().filter(n => lvDone(n.levelId)).length} / ${campNodes().length} done</small></button>
     <button data-a="levels">FREE PLAY<small class="blk">every level, practice, time trial, modifiers, hard mode</small></button>
-    <button data-a="oneInfo">ONE LIFE RUN<small class="blk">campaign levels back to back</small></button></div>
+    <button data-a="oneInfo">ONE LIFE RUN<small class="blk">campaign levels back to back</small></button>
+    <button data-a="worldTrials">WORLD TRIALS<small class="blk">a whole world against the clock</small></button></div>
     <div class="col"><button data-a="daily">DAILY CHALLENGE<small class="blk">${today ? 'today: best ' + today.b + '%' : 'a new level every day'} &middot; streak ${streakNow()}</small></button>
     <button data-a="endless">ENDLESS<small class="blk">best distance ${save.endBest}</small></button>
     <button data-a="duo">TWO PLAYERS<small class="blk">split screen on one keyboard</small></button></div></div>
@@ -183,10 +184,20 @@ function showMods(i) {
   screen = 'menu'; const L = allLevels()[+i]; if (!L) return showLevels();
   const box = (k, label) => `<label><input type="checkbox" id="mod_${k}" ${modPick[k] ? 'checked' : ''}> ${label}</label>`;
   ui(`<h2>MODIFIERS</h2><p>${esc(L.name)}</p><div class="col set">${box('mini', 'Mini: a smaller cube')}${box('flip', 'Flip: start upside down')}
-    ${box('shield', 'Shield: start with a shield that absorbs one crash (an easier run)')}${box('speed', 'Speed +1: everything one step faster')}${box('mirror', 'Mirror: the screen is flipped')}${box('zen', 'Zen: you cannot crash')}</div>
-    <p><small>Runs with mini, flip, shield, speed or mirror do not count for stars, medals or your ghost. Zen runs save nothing at all.</small></p>
+    ${box('rewind', 'Rewind: one button press takes you back 2 seconds, once per level')}${box('shield', 'Shield: start with a shield that absorbs one crash (an easier run)')}${box('speed', 'Speed +1: everything one step faster')}${box('mirror', 'Mirror: the screen is flipped')}${box('zen', 'Zen: you cannot crash')}</div>
+    <p><small>Runs with mini, flip, shield, rewind, speed or mirror do not count for stars, medals or your ghost. Zen runs save nothing at all.</small></p>
     <p><small>Careful: some mixes can make a level impossible (for example Mini with Mirror on level 1). If so, use Zen or change the mix.</small></p>
     <div class="row"><button data-a="modsGo" data-i="${+i}" autofocus>PLAY</button><button class="alt" data-a="levels">BACK</button></div>`);
+}
+// world trial: the levels of one campaign world back to back, crashes allowed, total time (crash time included) is the score
+const wtIds = w => campNodes().filter(n => n.world === w && (n.kind === 'level' || n.kind === 'boss')).map(n => n.levelId);
+function showWorldTrials() {
+  screen = 'menu'; G = null; hud('');
+  const rows = CAMP_WORLDS.map((W, w) => {
+    const ids = wtIds(w), open = ids.length > 0 && ids.every(lvDone);
+    return `<button data-a="wtStart" data-i="${w}" ${open ? '' : 'disabled'}>${esc(W.name)}<small class="blk">${open ? (save.wt[w] ? 'best ' + fmtTime(save.wt[w]) : 'no time yet') + ' &middot; ' + ids.length + ' levels' : 'finish all its levels first'}</small></button>`;
+  }).join('');
+  ui(`<h2>WORLD TRIALS</h2><p>Play every level of a world in a row. You may crash; the clock keeps running. The total time is your score.</p><div class="col">${rows}</div><button class="alt" data-a="playHub">BACK</button>`);
 }
 function showOneInfo() {
   screen = 'menu'; const n = campMain().length;
@@ -387,6 +398,9 @@ const SCREEN_ACTIONS = {
     showStory(nx);
   },
   equipCrown() { save.char = CHARS.indexOf('crown'); persist(); toast('Signal Crown equipped'); },
+  worldTrials: showWorldTrials,
+  wtStart(w) { w = +w; const ids = wtIds(w); if (!ids.length || !ids.every(lvDone)) return; startLevel(levelById(ids[0]), false, 'wt', { mode: 'wt', run: { ids, i: 0, w, total: 0 } }); },
+  wtNext() { const r = G.opts.run; startLevel(levelById(r.ids[r.i]), false, 'wt', { mode: 'wt', run: r }); },
   oneStart() { const ids = campMain().map(n => n.levelId); startLevel(levelById(ids[0]), false, 'one', { mode: 'one', run: { ids, i: 0 } }); },
   daily: showDaily,
   dailyPlay() { const date = dayStr(), L = dailyOf(date); startLevel(L, false, 'daily', { mode: 'daily', date }); },
@@ -398,7 +412,7 @@ const SCREEN_ACTIONS = {
   modsMenu: showMods,
   modsGo(i) {
     const L = allLevels()[+i]; if (!L) return;
-    modPick = {}; for (const k of ['mini', 'flip', 'speed', 'shield', 'mirror', 'zen']) { const el = document.getElementById('mod_' + k); if (el && el.checked) modPick[k] = k === 'speed' ? 1 : true; }
+    modPick = {}; for (const k of ['mini', 'flip', 'speed', 'shield', 'rewind', 'mirror', 'zen']) { const el = document.getElementById('mod_' + k); if (el && el.checked) modPick[k] = k === 'speed' ? 1 : true; }
     startLevel(L, false, 'levels', Object.keys(modPick).length ? { mods: { ...modPick } } : {});
   },
   hard(i) { const L = allLevels()[+i]; if (L && L.hard && lvDone(L.id)) startLevel(L, false, 'levels', { mods: L.hard, hard: true }); },
