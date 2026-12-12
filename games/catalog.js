@@ -22,7 +22,7 @@ window.ARCADE_GAMES = [
     id: "pavio-curto",
     title: "Pavio Curto",
     genre: "Arcade / multijogador",
-    description: "Capivaras mineiras e muita dinamite: mais de 20 modos, campanha, chefes, torneio e online por códigos. Até 4 no mesmo aparelho.",
+    description: "Capivaras mineiras e muita dinamite: mais de 30 modos, regras à medida, campanha, chefes, torneio, cromos, temporadas e online por códigos. Até 4 no mesmo aparelho.",
     emoji: "🧨",
     status: "playable",
     path: "games/pavio-curto/index.html"
