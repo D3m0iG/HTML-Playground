@@ -187,6 +187,7 @@ const SFX = {
   shieldbreak: () => { noise(busS, 0.18, 0.2); tone(busS, 1000, 0.25, 'sine', 0.14, 180); },
   cannon: () => { noise(busS, 0.22, 0.28); tone(busS, 130, 0.3, 'sawtooth', 0.16, 50); },
   snap: () => tone(busS, 520, 0.08, 'square', 0.08, 260),
+  graze: () => tone(busS, 1500, 0.05, 'square', 0.05),
   switch: () => tone(busS, 500, 0.1, 'square', 0.12, 250),
   orb: () => tone(busS, 600, 0.2, 'triangle', 0.14, 1200),
   slam: () => tone(busS, 300, 0.12, 'sawtooth', 0.12, 60),
@@ -224,7 +225,7 @@ function startLevel(L, practice, from = 'levels', opts = {}) {
 }
 const pct = () => clamp(Math.floor(G.S.x / G.L.endX * 100), 0, 100);
 // only real runs of saved levels change the save file; zen runs and two-player matches never do
-const counts = () => G.from !== 'editor' && G.from !== 'shared' && G.from !== 'challenge' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
+const counts = () => G.from !== 'editor' && G.from !== 'shared' && G.from !== 'challenge' && G.from !== 'seed' && !G.opts.bot && G.opts.mode !== 'duo' && !(G.opts.mods && G.opts.mods.zen);
 const MOD_NAMES = { mini: 'MINI', flip: 'FLIP', speed: 'SPEED+1', mirror: 'MIRROR', shield: 'SHIELD', rewind: 'REWIND' };
 const modded = () => { const m = G.opts.mods || {}; return Object.keys(MOD_NAMES).some(k => m[k]); };      // no stars, medals, ghost
 const ghostable = () => counts() && !G.practice && !G.opts.mode && !modded();      // runs that may become the stored ghost
@@ -278,7 +279,7 @@ function burst(x, y, hue, n, speed = 300, size = 6, list = G.parts) {
     list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, max: 0.9, hue, size: size * (0.6 + Math.random()) });
   }
 }
-const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', wt: 'MENU', shared: 'MENU', challenge: 'MENU', endless: 'PLAY MENU', daily: 'PLAY MENU', weekly: 'MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
+const exitLabel = () => ({ editor: 'BACK TO EDITOR', camp: 'MAP', one: 'MENU', wt: 'MENU', seed: 'MENU', shared: 'MENU', challenge: 'MENU', endless: 'PLAY MENU', daily: 'PLAY MENU', weekly: 'MENU', duo: 'LEVELS' }[G.from] || 'LEVELS');
 // events every mode shares (also used by two-player matches, with p = that player's view)
 function fxEvent(e, S, p) {
   const b = S.b[0], s = sizeOf(S), at = (h, n, sp) => burst(S.x + s / 2, b.y + s / 2, h, n, sp, 6, p.parts);
@@ -347,7 +348,8 @@ function onEvent(e) {
         st.best = 100; st.coins = [...new Set(st.coins.concat(S.coins))];
         if (!G.deaths) st.flawless = true;
         save.totals.wins++; track('wins'); track('coins', S.coins.length);
-        extra = ` &middot; stars ${'&#9733;'.repeat(starsOf(G.L))}${'&#9734;'.repeat(3 - starsOf(G.L))}`;
+        extra = ` &middot; stars ${'&#9733;'.repeat(starsOf(G.L))}${'&#9734;'.repeat(3 - starsOf(G.L))}` + (S.gz.length ? ` &middot; style ${S.gz.length} (best ${Math.max(st.sty || 0, S.gz.length)})` : '');
+        st.sty = Math.max(st.sty || 0, S.gz.length);
         const cb = G.bestCombo >= 2 && S.coins.length >= G.L.coinsTotal ? Math.min(G.bestCombo - 1, 5) : 0;       // a full coin chain pays extra
         const sh = 5 + (first ? 15 : 0) + cb, xp = 40 + (first ? 60 : 0);
         addShards(sh); addXP(xp); reward = ` &middot; +${sh} shards, +${xp} XP` + (cb ? ` (coin chain bonus +${cb})` : '');
@@ -506,8 +508,8 @@ function hueAt(L, x) {
 
 const GATE_LABEL = { 1: 'SLOW', 2: 'NORMAL', 3: 'FAST', 4: 'TURBO', C: 'CUBE', S: 'SHIP', B: 'BALL', W: 'WAVE', H: 'HOPPER', K: 'BLINK', F: 'FLUTTER',
   m: 'MINI', M: 'BIG', D: 'DUAL', d: 'SOLO', G: 'FLIP UP', g: 'FLIP DOWN', z: 'ZOOM OUT', Z: 'ZOOM IN', R: 'MIRROR', r: 'UNMIRROR',
-  P: 'GLIDER', N: 'MAGNET', U: 'WIND UP', V: 'WIND DOWN', w: 'WIND OFF', '(': 'DARK', ')': 'LIGHT', '{': 'CHASER', '}': 'CHASER OFF', L: 'LOW GRAV', X: 'HEAVY', I: 'GRAV NORMAL', 5: 'SLAM', 7: 'ROPE', '<': 'BOUNCE', '/': 'DRIFT' };
-const gateHue = c => '1234'.includes(c) ? 28 : 'CSBWHKFPN57</'.includes(c) ? 130 : 'mM'.includes(c) ? 320 : 'Dd'.includes(c) ? 200 : 'zZRr'.includes(c) ? 280 :
+  P: 'GLIDER', N: 'MAGNET', U: 'WIND UP', V: 'WIND DOWN', w: 'WIND OFF', '(': 'DARK', ')': 'LIGHT', '{': 'CHASER', '}': 'CHASER OFF', L: 'LOW GRAV', X: 'HEAVY', I: 'GRAV NORMAL', 5: 'SLAM', 7: 'ROPE', '<': 'BOUNCE', '/': 'DRIFT', 'þ': 'POGO', 'ð': 'HOOK' };
+const gateHue = c => '1234'.includes(c) ? 28 : 'CSBWHKFPN57</þð'.includes(c) ? 130 : 'mM'.includes(c) ? 320 : 'Dd'.includes(c) ? 200 : 'zZRr'.includes(c) ? 280 :
   'UVw'.includes(c) ? 170 : '()'.includes(c) ? 240 : '{}'.includes(c) ? 0 : 'LXI'.includes(c) ? 100 : 58;
 
 function drawBackground(bg, cam, hue, pulse, vw = W) {
@@ -678,6 +680,23 @@ function drawWorld(L, v, t, hue, pulse, S, editing, flip) {
         glow(hsl(ph, 80), 14, 3);
         for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(cx, cy, 8 + k * 4 + pulse * 2, 21 - k * 3, 0, 0, 7); ctx.stroke(); }
         ctx.shadowBlur = 0; ctx.fillStyle = hsl(ph, 80, 0.5); ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+      } else if (c === '&') {                  // alternative portal exit: violet
+        const cy = y + T / 2; glow(hsl(290, 80), 14, 3);
+        for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(cx, cy, 8 + k * 4 + pulse * 2, 21 - k * 3, 0, 0, 7); ctx.stroke(); }
+        ctx.shadowBlur = 0; ctx.fillStyle = hsl(290, 80, 0.5); ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+      } else if (c === '|') {                  // speed ramp zone: moving chevrons on a faint band
+        ctx.globalAlpha = 0.18; ctx.fillStyle = hsl(30, 80); ctx.fillRect(x, y, T, T); ctx.globalAlpha = 0.8; glow(hsl(30, 80), 6);
+        const off = (t * 40) % 16; ctx.beginPath(); for (let k = -16; k < T + 16; k += 16) { ctx.moveTo(x + k + off - 4, y + 14); ctx.lineTo(x + k + off + 4, y + 24); ctx.lineTo(x + k + off - 4, y + 34); } ctx.stroke();
+      } else if (c === '`') {                  // timed key: a key with a clock face
+        const cy = y + T / 2 + Math.sin(t * 4) * 3;
+        ctx.globalAlpha = S && S.used.includes(key) ? 0.15 : 1; glow(hsl(60, 80), 12, 3);
+        ctx.beginPath(); ctx.arc(cx - 6, cy, 9, 0, 7); ctx.moveTo(cx - 6, cy); ctx.lineTo(cx - 6, cy - 6); ctx.moveTo(cx - 6, cy); ctx.lineTo(cx - 2, cy + 2); ctx.moveTo(cx + 3, cy); ctx.lineTo(cx + 16, cy); ctx.moveTo(cx + 14, cy); ctx.lineTo(cx + 14, cy + 7); ctx.stroke();
+      } else if (c === 'ç') {                  // pulse coin: solid while the blink phase is on, a dashed outline while it is off
+        const on = !S ? blinkOn(t) : blinkOn(S.t);
+        if (!(S && S.coins.includes(key))) {
+          ctx.globalAlpha = on ? 1 : 0.35; if (!on) ctx.setLineDash([3, 4]); glow(hsl(120, 70), on ? 12 : 0);
+          ctx.beginPath(); ctx.arc(cx, y + T / 2, 14, 0, 7); if (on) { ctx.fillStyle = hsl(120, 55, 0.4); ctx.fill(); } ctx.stroke();
+        }
       } else if (c === '?') {                  // climbing wall: a block with grip ridges
         ctx.translate(x, y); ctx.fillStyle = hsl(hue, 10); ctx.fillRect(0, 0, T, T); glow(hsl(hue + 40, 60), 8); ctx.strokeRect(1, 1, T - 2, T - 2);
         ctx.shadowBlur = 0; ctx.beginPath(); for (let k = 10; k < T; k += 10) { ctx.moveTo(4, k); ctx.lineTo(T - 4, k - 5); } ctx.stroke();
@@ -796,9 +815,10 @@ const drawIcon = s => paintCube(ctx, s, CHARS[save.char], save.frm, save.fce);
 function drawBody(b, S, hue, t) {
   const s = sizeOf(S), col = hsl(hue), m = S.mode;
   ctx.save(); ctx.translate(S.x + s / 2, b.y + s / 2);
-  if (b.rope) {                      // the rope and its anchor
+  const rp = b.rope || b.hk;
+  if (rp) {                          // the rope and its anchor
     ctx.save(); ctx.strokeStyle = hsl(hue, 80); ctx.lineWidth = 3; ctx.shadowBlur = 0;
-    const rx = b.rope.ax - (S.x + s / 2), ry = b.rope.ay - (b.y + s / 2);
+    const rx = rp.ax - (S.x + s / 2), ry = rp.ay - (b.y + s / 2);
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rx, ry); ctx.stroke();
     ctx.beginPath(); ctx.arc(rx, ry, 5, 0, 7); ctx.fillStyle = hsl(hue, 80); ctx.fill(); ctx.restore();
   }
@@ -961,6 +981,7 @@ function drawPlay() {
   ctx.fillStyle = g.practice ? '#7dff5a' : hsl(hue); ctx.fillRect(300, 20, 3.6 * pct(), 8);
   ctx.fillStyle = '#fff'; ctx.fillText(pct() + '%', 670, 30);
   if (L.coinsTotal) { ctx.fillStyle = hsl(45, 65); ctx.fillText('COINS ' + S.coins.length + '/' + L.coinsTotal, 730, 30); }
+  if (S.gz.length) { ctx.fillStyle = hsl(300, 70); ctx.fillText('STYLE ' + S.gz.length, 730, 50); }
   const m = g.opts.mode, mods = g.opts.mods || {}, line2 = [m === 'tt' ? 'TIME ' + fmtTime(g.clock) : m === 'one' ? 'LEVEL ' + (g.opts.run.i + 1) + ' / ' + g.opts.run.ids.length :
     m === 'wt' ? 'TRIAL ' + (g.opts.run.i + 1) + ' / ' + g.opts.run.ids.length + '  ' + fmtTime(g.opts.run.total + g.clock) :
     m === 'endless' ? 'DISTANCE ' + endlessDist() + '  BEST ' + save.endBest : m === 'daily' ? 'DAILY ' + g.opts.date + '  STREAK ' + save.daily.streak : '',
@@ -1141,11 +1162,11 @@ const TOOLS = [['#', 'Block'], ['^', 'Spike'], ['v', 'Ceiling spike'], ['s', 'Sm
   ['m', 'Mini'], ['M', 'Big'], ['D', 'Dual'], ['d', 'Solo'], ['z', 'Zoom out'], ['Z', 'Zoom in'], ['R', 'Mirror'], ['r', 'Unmirror'],
   ['h', 'Colour change'], ['c', 'Crystal'], ['E', 'Finish'], ['.', 'Erase'], ['sel', 'Select columns'],
   ['i', 'Ice block'], ['p', 'Spring block'], ['A', 'Beat block A'], ['b', 'Beat block B'], ['[', 'Door 1'], [']', 'Door 2'],
-  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['"', 'Press-beat wall'], ["'", 'Release-beat wall'], ['?', 'Climbing wall'], ['\\', 'Phantom coin'], ['+', 'Belt forward'], ['-', 'Belt back'], ['0', 'Switch'], ['9', 'Barrier'], [':', 'Bridge'], [';', 'Patrol ball'], [',', 'Speed orb'], ['_', 'Rotating laser'], ['<', 'Bounce'], ['/', 'Drift'], ['6', 'Frail block'], ['8', 'Swing node'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
+  ['k', 'Key 1'], ['n', 'Key 2'], ['@', 'Shield'], ['T', 'Time crystal'], ['&', 'Portal exit B'], ['|', 'Speed ramp'], ['`', 'Timed key'], ['ç', 'Pulse coin'], ['þ', 'Pogo'], ['ð', 'Hook'], ['"', 'Press-beat wall'], ["'", 'Release-beat wall'], ['?', 'Climbing wall'], ['\\', 'Phantom coin'], ['+', 'Belt forward'], ['-', 'Belt back'], ['0', 'Switch'], ['9', 'Barrier'], [':', 'Bridge'], [';', 'Patrol ball'], [',', 'Speed orb'], ['_', 'Rotating laser'], ['<', 'Bounce'], ['/', 'Drift'], ['6', 'Frail block'], ['8', 'Swing node'], ['5', 'Slam'], ['7', 'Rope'], ['O', 'Portal in'], ['Q', 'Portal out'], ['y', 'Hold block'], ['e', 'Release block'], ['L', 'Low gravity'], ['X', 'Heavy gravity'], ['I', 'Normal gravity'], ['u', 'Cannon'], ['P', 'Glider'], ['N', 'Magnet'],
   ['U', 'Wind up'], ['V', 'Wind down'], ['w', 'Wind off'], ['(', 'Dark on'], [')', 'Dark off'], ['{', 'Chaser on'], ['}', 'Chaser off'],
   ['!', 'Light'], ['>', 'Arrow right'], ['t', 'Arrow up'], ['Y', 'Arrow down'], ['%', 'Shake trigger'], ['$', 'Flash trigger'], ['txt', 'Text']];
 // palette tabs: which tools each tab shows; Erase, Select and Text are always shown
-const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:?"\'[]'], ['Hazards', '^vsxl;_'], ['Jumps', 'jJoqau'], ['Items', '*\\kn@TOQ8,0'], ['Modes', 'CSBWHKFPN57</'],
+const TOOL_CATS = [['Blocks', '#=~fipAbye6+-9:?"\'[]'], ['Hazards', '^vsxl;_'], ['Jumps', 'jJoqau'], ['Items', '*\\çkn`@TOQ&8,0|'], ['Modes', 'CSBWHKFPN57</þð'],
   ['Gates', '1234mMDdGgzZRrUVw(){}LXI'], ['Decor', 'hc!>tYE'], ['Triggers', '%$']];
 const TOOL_ALWAYS = ['.', 'sel', 'txt'];
 const bare = L => ({ id: L.id, name: L.name, song: L.song || 0, bg: L.bg || 0, pal: L.pal || 0, rows: L.rows || 9, cols: L.cols.slice(),
@@ -1188,6 +1209,7 @@ function edRead() {
 }
 document.addEventListener('change', e => { if (ED && e.target.closest('#edTop')) { edRead(); editorBars(); } });
 function setCell(L, i, j, c) {
+  if (typeof ED !== 'undefined' && ED) ED.hint = null;
   if (i < 0 || j < 0 || j >= L.rows || i >= 2000) return;
   while (L.cols.length <= i) L.cols.push('');
   const col = L.cols[i].padEnd(j + 1, '.');
@@ -1249,6 +1271,15 @@ function edPointer(e, down) {
   } else if (ED.tool === 'txt') { if (down && i >= 0 && j >= 0 && j < ED.L.rows) edText(i, j); }
   else { if (down) edSnap(); setCell(ED.L, i, j, ED.paint); }
 }
+// the winning route of the test bot as points (x, y of the cube centre), for the editor's dashed hint
+function tracePath(L, path) {
+  const S = newState(L, {}), pts = [];
+  for (let k = 0; k < path.length * SOLVE_K && !S.won && !S.dead; k++) {
+    step(L, S, path[Math.floor(k / SOLVE_K)] === '1'); S.ev.length = 0;
+    if (k % 6 === 0) pts.push([S.x + sizeOf(S) / 2, S.b[0].y + sizeOf(S) / 2]);
+  }
+  return pts;
+}
 function drawEditor(t) {
   const L = ED.L, v = edView(), hue = hueAt(L, v.x + v.w / 2);
   drawBackground(L.bg, v.x, hue, 0);
@@ -1271,6 +1302,10 @@ function drawEditor(t) {
     ctx.lineWidth = 1;
   }
   if (ED.sel) { ctx.fillStyle = 'rgba(34, 230, 255, .18)'; ctx.fillRect(ED.sel[0] * T, L.ceil, (ED.sel[1] - ED.sel[0] + 1) * T, FLOOR - L.ceil); }
+  if (ED.hint && ED.hint.length > 1) {   // the way the test bot found, dashed
+    ctx.save(); ctx.strokeStyle = 'rgba(255, 210, 62, .8)'; ctx.lineWidth = 3; ctx.setLineDash([8, 8]); ctx.beginPath();
+    ED.hint.forEach(([hx, hy], k) => k ? ctx.lineTo(hx, hy) : ctx.moveTo(hx, hy)); ctx.stroke(); ctx.restore();
+  }
   ctx.fillStyle = 'rgba(255, 255, 255, .6)'; glow(hsl(save.hue), 8); ctx.strokeRect(0, FLOOR - SIZE, SIZE, SIZE);
   ctx.shadowBlur = 0; ctx.fillText('START', 0, FLOOR - SIZE - 6);
   ctx.restore();
@@ -1340,7 +1375,7 @@ const ACTIONS = {
   exit() {
     recDrop();
     if (counts()) persist();
-    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, wt: showWorldTrials, shared: showMenu, challenge: showMenu, endless: showPlayHub, weekly: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
+    ({ editor: () => openEditor(null, G.keep), camp: showCampaign, one: showPlayHub, wt: showWorldTrials, seed: showPlayHub, shared: showMenu, challenge: showMenu, endless: showPlayHub, weekly: showPlayHub, daily: showDaily, duo: showDuo }[G.from] || showLevels)();
   },
   rewind() {
     if (!G || !G.rwLeft || !G.rw.length || (G.state !== 'run' && G.state !== 'dead')) return;
@@ -1377,7 +1412,7 @@ const ACTIONS = {
   },
   edCheck() {      // the difficulty estimate runs here (and for shared links), never on each edit
     edRead(); const r = solve(ED.L, { maxNodes: 400000 });
-    if (r.ok) ED.L.rating = rateInfo(ED.L, { maxNodes: 400000 }).rating;
+    if (r.ok) { ED.L.rating = rateInfo(ED.L, { maxNodes: 400000 }).rating; ED.hint = tracePath(ED.L, r.path); }
     if (!r.ok) ED.scroll = Math.max(-PX, (r.column - 6) * T);
     edMsg(r.ok ? `Check passed: the test bot finished this level. Estimated difficulty ${ED.L.rating}/5.` : `The test bot could not get past column ${r.column} (${r.percent}%). The editor jumped to that spot.`);
   },

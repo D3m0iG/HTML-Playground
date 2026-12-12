@@ -105,3 +105,8 @@ endlessLevel dailyLevel lay lvl EXTRA`. No clash with game.js as of 2026-12-11.
 - `?` climbing wall: a side hit sets S.x back to the wall's left edge and vy to -CLIMB_V (held) or +SLIDE_V (released).
 - `\` phantom coin: counts only while S.flaw (game.js clears it after a crash in a normal run).
 - `"` / `'` beat walls: solid when (held and even beat) / (not held and odd beat).
+
+## Phase 9 additions
+- `&` second portal exit (taken when S.held at the moment of entering O), `|` ramp zone (S.zs 0..1 builds 1.2 s, fades 0.8 s, x1.5 speed),
+  `` ` `` timed key (S.kt, opens door 1), `ç` pulse coin (counts only while blinkOn), gates `þ` pogo / `ð` hook (b.hk is a straight pull to a node).
+- Near misses: spikes within NEAR px of the hitbox push their key in S.gz once (never kills). `seedLevel(text, diff)` builds a verified random level.

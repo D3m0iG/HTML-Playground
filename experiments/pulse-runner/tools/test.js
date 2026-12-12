@@ -4,7 +4,7 @@ const { LEVELS, EXTRA, solve, compile, newState, step, lay, rate, CHUNKS, endles
 const allCoins = process.argv[2] === 'coins';
 let fail = 0;
 const line = (ok, text) => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${text}`); };
-const coinKeys = L => L.cols.flatMap((col, i) => [...col].map((c, j) => c === '*' || c === '\\' ? i * 32 + j : -1)).filter(k => k >= 0);
+const coinKeys = L => L.cols.flatMap((col, i) => [...col].map((c, j) => c === '*' || c === '\\' || c === 'ç' ? i * 32 + j : -1)).filter(k => k >= 0);
 
 for (const L of LEVELS) {
   const t = Date.now(), r = solve(L, { allCoins, maxNodes: allCoins ? 3000000 : 600000 });
@@ -118,6 +118,30 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
   for (let k = 0; k < 2400; k++) { step(bn, bs, false); hops += bs.ev.includes('jump') ? 1 : 0; }
   line(hops >= 3 && solve(mk(50, [[2, 0, '<'], [12, 0, '^'], [18, 0, '^']]), {}).ok, 'mechanic  bounce mode hops by itself and can be finished');
   line(solve(mk(70, [[6, 0, '/'], [14, 0, '#', 4], [14, 6, '#', 4], [24, 0, '#', 3], [24, 5, '#', 5]]), { maxNodes: 200000 }).ok, 'mechanic  drift mode can be finished');
+  // phase 9
+  const choice = mk(60, [[8, 0, 'O'], [10, 0, '^^^^^^^^^^^^'], [26, 0, 'Q'], [27, 0, '^'], [32, 0, '^^^'], [36, 0, '&']]);
+  const choiceX = (hold) => { const S = newState(choice, {}); let seen = null; for (let k = 0; k < 6000 && !S.won && !S.dead && seen === null; k++) { step(choice, S, hold); if (S.ev.includes('portal')) seen = S.x; } return seen === null ? null : (step(choice, S, hold), S.x); };
+  line(choiceX(false) !== null && choiceX(true) !== null && choiceX(true) > choiceX(false), 'mechanic  pressing when you enter the portal takes the other exit');
+  const key = mk(60, [[4, 0, '`'], [12, 0, '[', 5]]), keyLate = mk(120, [[4, 0, '`'], [100, 0, '[', 5]]);
+  line(run(key, () => false).won && run(keyLate, () => false).dead, 'mechanic  a timed key opens its door only for a while');
+  const pc = mk(40, [[8, 1, 'ç']]);
+  let pcOn = 0; for (let k = 0; k < 480; k++) { const S = newState(pc, {}); S.t = k * 0.01; S.x = 8 * T - 20; const b = S.b[0]; b.y = 480 - 48 - 44 + 20; step(pc, S, false); pcOn += S.coins.length; }
+  line(pcOn > 0 && pcOn < 480, 'mechanic  the pulse coin only counts during half of the blink cycle');
+  const rampL = mk(80, [[10, 0, '|'.repeat(13)]]), rS = newState(rampL, {}); let zmax = 0; for (let k = 0; k < 4000 && !rS.won; k++) { step(rampL, rS, false); zmax = Math.max(zmax, rS.zs); }
+  line(zmax === 1 && rS.zs < 1, 'mechanic  the speed ramp builds up inside the zone and fades after it');
+  const pog = mk(60, [[2, 0, 'þ']]); let pgMax = [0, 0];
+  for (const [hold, idx] of [[false, 0], [true, 1]]) { const S = newState(pog, {}); let top = 0; for (let k = 0; k < 1800 && !S.won; k++) { step(pog, S, hold); if (k > 300) top = Math.max(top, 480 - 44 - S.b[0].y); } pgMax[idx] = top; }
+  line(pgMax[1] > pgMax[0] + 20, 'mechanic  pogo bounces higher when you hold in the air to charge');
+  const hk = mk(60, [[2, 0, 'ð'], [8, 0, '^^^^^^^^'], [11, 3, '8']]);
+  line(solve(hk, {}).ok && !solve(compile({ ...hk, cols: hk.cols.map(c => c.replace('ð', 'C')) }), { maxNodes: 200000 }).ok, 'mechanic  the hook crosses a spike field a plain cube cannot');
+  {   // near misses: the search bot's winning run of a level rubs past some spikes; standing still dies without counting more than it should
+    const L = LEVELS[0], r = solve(L, {}), S = newState(L, {});
+    for (let k = 0; k < r.path.length * 6 && !S.won && !S.dead; k++) step(L, S, r.path[Math.floor(k / 6)] === '1');
+    line(S.won && S.gz.length > 0 && new Set(S.gz).size === S.gz.length, 'mechanic  near misses are counted once per spike (' + S.gz.length + ' on level 1)');
+  }
+  const sd1 = sim.seedLevel('pulse', 3), sd2 = sim.seedLevel('pulse', 3), sd3 = sim.seedLevel('other', 3);
+  line(!!sd1 && JSON.stringify(sd1.cols) === JSON.stringify(sd2.cols) && JSON.stringify(sd1.cols) !== JSON.stringify(sd3.cols) && sd1.coinsTotal === 3 && solve(sd1, {}).ok,
+    'mechanic  seed levels are repeatable, differ per seed, have 3 coins and finish');
   for (const [id, g] of [['y5', '5'], ['y6', '7']]) {          // the slam / rope levels need their mode: with a plain cube they cannot be finished
     const L = EXTRA.lab.find(l => l.id === id), plain = compile({ ...L, cols: L.cols.map(c => c.replace(g, 'C')) });
     line(solve(L).ok && !solve(plain, { maxNodes: 300000 }).ok, 'mechanic  ' + L.name + ' needs ' + (g === '5' ? 'slam' : 'rope') + ' mode (a cube alone cannot pass)');

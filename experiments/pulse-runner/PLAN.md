@@ -197,3 +197,11 @@ os novos y/e), órbita circular (os postos `8` do modo Rope cobrem o balanço).
   `y13` Mute Beat.
 - Desafio semanal (um nível + uma regra, verificada pelo bot, +30 shards uma vez por semana) e gravação de vídeo opcional (webm, sem som).
 - Continua por fazer: sombra-espelho, co-op com dependência, órbita circular, missões por nível, blocos ao ritmo do ficheiro de música.
+
+## Fase 9 — terceira ronda de jogabilidade (feito)
+- `&` saída alternativa do portal (carregar ao entrar no O), `|` zona de rampa de velocidade (até 1,5x), `` ` `` chave com tempo (8 s),
+  `ç` moeda pulsante, modos Pogo (`þ`, segurar no ar carrega o salto) e Hook (`ð`, carregar no ar puxa para o próximo poste `8`).
+- Combo de estilo: rasar picos conta (`S.gz`, recorde por nível em `stats.sty`). Nível por semente (PLAY → SEED LEVEL).
+  Editor: a rota do bot aparece a tracejado depois de CHECK. Níveis `y14` Forks & Ramps, `y15` Pogo & Hook.
+- Não feito: boss com fases, elástico entre dois cubos, caixas empurráveis, espelhos de laser, modo mergulho, blocos ao ritmo da música,
+  torneio de fantasmas, desbloqueios por feitos, moeda de dois estados (substituída pela moeda pulsante).

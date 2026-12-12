@@ -270,7 +270,7 @@ function cleanSave(w) {
     if (Array.isArray(s.coins)) r.coins = [...new Set(s.coins.map(v => int(v, 0, 70000, -1)).filter(v => v >= 0))].slice(0, 40);
     if (s.flawless) r.flawless = true;
     if (+s.tt > 0) r.tt = num(s.tt, 0.1, 36000); if (s.medal) r.medal = int(s.medal, 0, 3);
-    if (s.hb) r.hb = int(s.hb, 0, 100);
+    if (s.hb) r.hb = int(s.hb, 0, 100); if (s.sty) r.sty = int(s.sty, 0, 9999);
     if (Array.isArray(s.hist) && s.hist.length === 20) r.hist = s.hist.map(v => int(v, 0, 65535));
     if (typeof s.ghost === 'string' && ghostUnpack(s.ghost)) { r.ghost = s.ghost; r.gc = int(s.gc, 0, 12); r.gs = int(s.gs, 0, 1e7); }
     out.stats[id] = r;

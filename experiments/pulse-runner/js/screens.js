@@ -155,6 +155,7 @@ function showPlayHub() {
     <button data-a="oneInfo">ONE LIFE RUN<small class="blk">campaign levels back to back</small></button>
     <button data-a="worldTrials">WORLD TRIALS<small class="blk">a whole world against the clock</small></button>
     <button data-a="weekly">WEEKLY RULE<small class="blk">a level with a special rule, new every week</small></button>
+    <button data-a="seed">SEED LEVEL<small class="blk">a random level from any word</small></button>
     <button data-a="musicLevel">MUSIC LEVEL<small class="blk">build a level from your own song</small></button></div>
     <div class="col"><button data-a="daily">DAILY CHALLENGE<small class="blk">${today ? 'today: best ' + today.b + '%' : 'a new level every day'} &middot; streak ${streakNow()}</small></button>
     <button data-a="endless">ENDLESS<small class="blk">best distance ${save.endBest}</small></button>
@@ -255,6 +256,15 @@ function showWeekly() {
     <p>${done ? 'Done this week.' : 'Finish it once this week for +30 shards.'} <small>(Modifier runs give no stars or medals.)</small></p>
     <div class="row"><button data-a="weeklyGo" autofocus>PLAY</button><button class="alt" data-a="playHub">BACK</button></div>`);
 }
+// random level from a seed: any text gives the same level every time; shared by telling a friend the text and the difficulty
+function showSeed() {
+  screen = 'menu'; G = null; hud('');
+  ui(`<h2>SEED LEVEL</h2><p>Type any word. The same word and difficulty always make the same level (about 45 seconds, 3 coins), checked by the test bot.</p>
+    <div class="col set"><label>Seed <input type="text" id="seedText" maxlength="24" value="${esc(seedLast.t)}"></label>
+    <label>Difficulty <select id="seedDiff">${[1, 2, 3, 4].map(d => `<option value="${d}" ${d === seedLast.d ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>
+    <div class="row"><button data-a="seedGo" autofocus>PLAY</button><button class="alt" data-a="playHub">BACK</button></div>`);
+}
+let seedLast = { t: 'pulse', d: 3 };
 function showOneInfo() {
   screen = 'menu'; const n = campMain().length;
   ui(`<h2>ONE LIFE RUN</h2><p>Play the ${n} campaign levels back to back. One crash ends the run.</p>
@@ -466,6 +476,11 @@ const SCREEN_ACTIONS = {
   },
   equipCrown() { save.char = CHARS.indexOf('crown'); persist(); toast('Signal Crown equipped'); },
   weekly: showWeekly, weeklyGo() { const P = weeklyOf(); startLevel(P.L, false, 'weekly', { mode: 'weekly', mods: { ...P.mods }, week: P.w }); },
+  seed: showSeed, seedGo() {
+    const t = (document.getElementById('seedText').value || 'pulse').slice(0, 24), d = Math.max(1, Math.min(4, +document.getElementById('seedDiff').value || 3));
+    seedLast = { t, d }; const L = seedLevel(t, d); if (!L) return toast('No level came out; try another word');
+    startLevel(L, false, 'seed', { mode: 'seed' });
+  },
   worldTrials: showWorldTrials, musicLevel: showMusicLevel,
   wtStart(w) { w = +w; const ids = wtIds(w); if (!ids.length || !ids.every(lvDone)) return; startLevel(levelById(ids[0]), false, 'wt', { mode: 'wt', run: { ids, i: 0, w, total: 0 } }); },
   wtNext() { const r = G.opts.run; startLevel(levelById(r.ids[r.i]), false, 'wt', { mode: 'wt', run: r }); },
