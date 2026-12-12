@@ -16,7 +16,7 @@ for (const L of LEVELS) {
   line(r.ok && !!L.hard, `${L.name.padEnd(14)} hard ${JSON.stringify(L.hard)}, ${r.nodes} nodes, ${Date.now() - t} ms` + (r.ok ? '' : `  -> stuck at column ${r.column}`));
 }
 // new levels: finish, and every coin on its own
-for (const L of [].concat(EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus, EXTRA.afterglow)) {
+for (const L of [].concat(EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus, EXTRA.afterglow, EXTRA.lab)) {
   const t = Date.now(), r = solve(L), coins = r.ok ? coinKeys(L).filter(c => solve(L, { coin: c, maxNodes: 1500000 }).ok).length : 0;
   line(r.ok && coins === 3 && L.coinsTotal === 3, `${L.id.padEnd(9)} ${L.name.padEnd(16)} ${L.cols.length} cols, coins ${coins}/${L.coinsTotal} reachable, ${r.nodes} nodes, ${Date.now() - t} ms` +
     (r.ok ? `, rate ${rate(L)}` : `  -> stuck at column ${r.column} (${r.percent}%)`));
@@ -85,6 +85,24 @@ const mk = (w, items) => compile({ cols: lay(w, items).concat(['E']) });
   line(shs.shield === 1 && LEVELS.slice(0, 3).every(L => solve(L, { mods: { shield: true } }).ok), 'mechanic  start-with-shield modifier, levels 1-3 stay beatable');
   const fx = run(mk(30, [[4, 0, '%'], [6, 0, '$'], [8, 0, '!'], [9, 2, '>'], [10, 0, 't'], [11, 0, 'Y'], [12, 0, '(']]), () => false);
   line(fx.won && fx.all.includes('shake') && fx.all.includes('flash') && fx.dark, 'mechanic  triggers emit events, decorations never collide, dark gate');
+  // phase 6: press blocks, portals, gravity zones, time crystals
+  const held = mk(30, [[8, 0, 'e', 3]]), hold = mk(30, [[8, 0, 'y', 3]]);
+  line(run(held, () => false).dead && run(held, () => true).won && run(hold, () => false).won && run(hold, () => true).dead,
+    'mechanic  hold blocks are solid while pressed, release blocks while not pressed');
+  const pt = mk(40, [[8, 0, 'O'], [10, 0, '^^^^^^^^'], [22, 0, 'Q']]);
+  line(run(pt, () => false).won && run(pt, () => false).all.includes('portal') && run(mk(40, [[10, 0, '^^^^^^^^'], [22, 0, 'Q']]), () => false).dead,
+    'mechanic  portal skips the stretch between O and Q, speed kept');
+  const pg = mk(40, [[5, 0, '2'], [8, 0, 'O'], [10, 0, '4'], [22, 0, 'Q']]), pr = run(pg, () => false);
+  line(pr.won && pr.speed === 1.5, 'mechanic  gates inside a portal jump are still applied');
+  const lg = newState(mk(30, [[2, 0, 'L'], [4, 0, 'X'], [6, 0, 'I']]), {}), lo = mk(30, [[2, 0, 'L']]), hv = mk(30, [[2, 0, 'X']]);
+  const apex = L => { const S = newState(L, {}); let m = 0; for (let k = 0; k < 4000 && !S.dead; k++) { step(L, S, k > 1500 && k < 1520 ? true : false); m = Math.max(m, 480 - 44 - S.b[0].y); } return m; };
+  line(lg.gs === 1 && apex(lo) > apex(mk(30, [])) && apex(hv) < apex(mk(30, [])), 'mechanic  gravity gates change the jump height (low higher, heavy lower)');
+  const cr = mk(40, [[6, 0, 'T']]), cs = newState(cr, {}); let tk = 0;
+  while (!cs.won && tk++ < 20000) step(cr, cs, false);
+  const base = newState(mk(40, []), {}); let tb = 0;
+  while (!base.won && tb++ < 20000) step(mk(40, []), base, false);
+  line(cs.won && tk > tb && cs.slow === 0, 'mechanic  time crystal slows the run for a while, then ends');
+  for (const L of EXTRA.lab) line(sim.clone(newState(L, {})).gs === 1 && solve(L, { allCoins: true, maxNodes: 600000 }).ok, 'lab level ' + L.id + ' ' + L.name + ' finishes with every coin');
   const tx = compile({ cols: ['', 'E'], texts: [{ i: 0, j: 2, text: 'hi' }] });
   line(tx.texts.length === 1 && rate(LEVELS[0]) === rate(LEVELS[0]), 'mechanic  texts kept by compile, rate is deterministic');
 }

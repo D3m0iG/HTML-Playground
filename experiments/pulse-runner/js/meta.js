@@ -8,7 +8,7 @@ const extraLevels = () => {
   try {
     if (typeof EXTRA !== 'object' || !EXTRA) return [];
     const ids = new Set(LEVELS.map(L => L.id));
-    return [EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus, EXTRA.afterglow].flatMap(g => !g ? [] : Array.isArray(g) ? g : Object.values(g))
+    return [EXTRA.tutorials, EXTRA.bosses, EXTRA.bonus, EXTRA.afterglow, EXTRA.lab].flatMap(g => !g ? [] : Array.isArray(g) ? g : Object.values(g))
       .filter(L => L && typeof L.id === 'string' && Array.isArray(L.cols) && !ids.has(L.id));
   } catch (e) { return []; }
 };
