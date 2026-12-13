@@ -52,7 +52,7 @@ function tPrisao(o){const s=laneSpawn(700,1100,true)||laneSpawn(400,1300,false);
     pts(){return this.stage===0?[this.van]:this.stage===1?[this.pris]:[this.dest]},sub(){return this.stage===0?'Carrinha: '+carHpPct(this.van)+'%':''},
     update(dt){const v=this.van;
       if(this.stage===0){if(v.dead)return 'fail:A carrinha explodiu com o preso lá dentro';
-        if(v.hp<v.maxhp*.42){this.stage=1;v.role=null;v.driver=null;v.frozen=true;const p=placePed(v.x-Math.sin(v.a)*22,v.y+Math.cos(v.a)*22,'civ');p.color='#ff7a1a';p.hair=o.hair||'#2a1b10';this.pris=track(p);
+        if(v.hp<v.maxhp*.42){this.stage=1;v.role=null;v.driver=null;v.frozen=true;const w=walkNear(v.x-Math.sin(v.a)*22,v.y+Math.cos(v.a)*22),p=placePed(w.x,w.y,'civ');p.color='#ff7a1a';p.hair=o.hair||'#2a1b10';this.pris=track(p);
           this.text=(o.who||'O preso')+' saiu! Leva-o para longe';addHeat(Math.max(0,300-heat));for(const e of this.esc)if(e.driver==='npc'){e.role='police';e.crew=2}}
         if(v.tgt&&hyp(v.x-v.tgt.x,v.y-v.tgt.y)<120)return 'fail:A carrinha chegou à prisão';return}
       const p=this.pris;if(p.dead&&!p.boarded)return 'fail:'+(o.who||'O preso')+' morreu';escortPed(p);
@@ -110,7 +110,7 @@ function tRua(d){const bet=[500,1000,2000][d];
   return m}
 
 // 28. bomba de velocidade
-function tBombaVel(o){const c=nearCar('sedan','#2b2b2b');
+function tBombaVel(o){const c=nearCar('esportivo','#2b2b2b');
   const m={title:o.title||'TRABALHO',text:'Entra no carro. Quando passares dos 180, não podes abrandar!',reward:o.reward||RI(40,50)*100,car:c,stage:0,slow:0,time:null,news:'Carro com bomba atravessa a cidade em alta velocidade',
     pts(){return [this.stage===0?this.car:this.dest]},sub(){if(this.stage<2)return '';const v=Math.round(Math.abs(this.car.fs)/2.5);return 'Velocidade '+v+' · mínimo 60'+(this.slow>0?'  ABRANDASTE!':'')},
     update(dt){const c=this.car;if(c.dead||c.burning>0)return 'fail:O carro foi destruído';
@@ -201,9 +201,9 @@ function tFoto(){const c=randWalk(900,1700),e=RI(0,2);
     for(const q of gs){q.patrol=[{x:q.x,y:q.y}];q.a=Math.atan2(c.y-q.y,c.x-q.x)}});return m}
 function openPress(){
   if(M)return dialog('press',['Estou a fechar uma edição. Volta quando estiveres livre.']);
-  if(pressPending>0){pressPending--;return exposeChoice()}
+  if(pressPending>0){pressPending--;return exposeChoice(checkWitnessEnding)}
   const extra=choices.testemunha===true&&!choices.pressWit;
-  if(extra){choices.pressWit=true;return dialog('press',['A testemunha que salvaste contou-me tudo sobre o Inspector Rocha.','Com isto, posso derrubar mais alguém.'],null,()=>exposeChoice())}
+  if(extra){choices.pressWit=true;return dialog('press',['A testemunha que salvaste contou-me tudo sobre o Inspector Rocha.','Com isto, posso derrubar mais alguém.'],null,()=>exposeChoice(checkWitnessEnding))}
   if(pressJobs>=PRESS_JOBS.length)return dialog('press',['Já fizemos história juntos. A cidade lê-nos todas as manhãs.']);
   const j=PRESS_JOBS[pressJobs];
   dialog('press',j.l.concat(['Reportagem '+(pressJobs+1)+' de 3 · cada uma permite-me derrubar um chefe']),[{t:'Aceitar',fn:()=>{const m=j.m();m.title='REPORTAGEM '+(pressJobs+1)+'/3';m.giver=-1;m.after=()=>{pressJobs++;heat=Math.max(0,heat-150);setTimeout(()=>exposeChoice(checkWitnessEnding),400)};startM(m)}},{t:'Agora não'}]);

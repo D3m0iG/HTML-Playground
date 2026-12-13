@@ -54,8 +54,11 @@ function drawPortrait(cnv,who){
 const dlgEl=document.getElementById('dlg'),dlgName=document.getElementById('dlgName'),dlgText=document.getElementById('dlgText'),dlgBtns=document.getElementById('dlgBtns'),dlgPort=document.getElementById('dlgPort');
 let dlgCur=null,dlgResume='play';
 function releaseInput(){for(const k in keys)keys[k]=false;mouse.down=false;touch.fire=false;touch.brake=false;touch.nitro=false}
+const dlgQ=[];
 function dialog(who,lines,choices,done,title){
   if(typeof lines==='string')lines=[lines];
+  if(state==='dialog'&&dlgCur){dlgQ.push([who,lines,choices,done,title]);return}
+  if(state==='pause'){pauseEl.hidden=true;bPause.textContent='Pausa'}
   if(state!=='dialog')dlgResume=(state==='menu'||state==='pause')?'play':state;
   state='dialog';releaseInput();dlgCur={who,lines,i:0,choices,done,title};showLine();
 }
@@ -68,7 +71,7 @@ function showLine(){
   else for(const ch of d.choices)add(ch.t,()=>closeDialog(ch.fn),ch.dis);
   dlgEl.hidden=false;const f=dlgBtns.querySelector('button:not([disabled])');if(f)f.focus();
 }
-function closeDialog(fn){dlgEl.hidden=true;dlgCur=null;state=dlgResume;releaseInput();if(fn)fn()}
+function closeDialog(fn){dlgEl.hidden=true;dlgCur=null;state=dlgResume;releaseInput();if(fn)fn();if(!dlgCur&&dlgQ.length&&state!=='dialog')dialog(...dlgQ.shift())}
 
 // ---------- utilidades de missão ----------
 const near=(pt,r)=>hyp(me().x-pt.x,me().y-pt.y)<(r||(P.car?50:30));
@@ -333,7 +336,7 @@ function endingChoice(){
 function showEnding(k){
   const el=document.getElementById('end');document.getElementById('endT').textContent=k==='A'?'Estrada aberta':k==='C'?'Protecção de testemunhas':'O novo dono da cidade';
   document.getElementById('endP').textContent=k==='A'?'Pagaste até ao último cêntimo e saíste ao amanhecer, com o rádio alto e o retrovisor vazio. A cidade continua lá, à espera, se um dia quiseres voltar.':k==='C'?'Entregaste os três chefes e o Vasco Agulha ao Detective Lobo. Tens um nome novo, uma casa numa vila sem semáforos e um irmão que finalmente dorme descansado. Ninguém na cidade sabe onde estás.':'O Vasco Agulha caiu. As gangues que sobraram vêm agora pedir-te autorização. Os orelhões tocam para ti.';
-  document.getElementById('endS').textContent='Dinheiro '+fmt(P.money)+' · Missões de história '+stats.story+'/15 · Pacotes '+pkgCount()+'/50 · Saltos únicos '+stuntDone.size+'/10';
+  document.getElementById('endS').textContent='Dinheiro '+fmt(P.money)+' · Missões de história '+stats.story+'/14 · Pacotes '+pkgCount()+'/50 · Saltos únicos '+stuntDone.size+'/10';
   state='dialog';dlgResume='play';el.hidden=false;document.getElementById('bEnd').focus();
 }
 

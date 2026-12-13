@@ -68,7 +68,7 @@ function openTramp(){const s=treasure.stage;if(s>=5)return dialog('tramp',['Enco
   dialog('tramp',s===0?['Psst. Tenho aqui um pedaço de mapa do tesouro do Capitão Ferrolho.','Dou-to por uma sandes e $100. Os outros pedaços... encontra-os.']:['Ainda à procura? O pedaço '+(s+1)+' diz:','"'+TREASURE_HINT[s]+'"'],[{t:s===0?'Comprar o mapa · $100':'Continuar a procurar',dis:s===0&&P.money<100,fn:()=>{if(s===0)P.money-=100;startM(tTesouro())}},{t:'Agora não'}],null,'Zé das Latas')}
 function tTesouro(){const m={title:'CAÇA AO TESOURO',text:'',reward:0,time:null,dig:0,
   pts(){const q=TREASURE[treasure.stage];return hyp(me().x-q.x,me().y-q.y)<700?[q]:[]},
-  sub(){return 'Pedaço '+(treasure.stage+1)+'/5 · '+TREASURE_HINT[treasure.stage]},
+  sub(){return (treasure.stage<4?'Pedaço '+(treasure.stage+1)+'/4':'O tesouro')+' · '+TREASURE_HINT[treasure.stage]},
   update(dt){const q=TREASURE[treasure.stage];this.text=treasure.stage<4?'Segue a pista do mapa (o alvo aparece quando estiveres perto)':'Cava no X!';
     if(treasure.stage<4){if(near(q,36)){treasure.stage++;msg('PEDAÇO DE MAPA '+treasure.stage+'/4',1.8,'#ffd66a');tone(900,.1,.1,'triangle');autoSave()}return}
     if(!P.car&&near(q,30)){this.dig+=dt;if(Math.random()<.4)part(P.x,P.y,R(-60,60),R(-60,60),.4,3,'#7a5a3a','spark');if(this.dig>3){treasure.stage=5;this.reward=8000;P.ammo[7]+=4;return 'win'}}else this.dig=0}};return m}
@@ -101,7 +101,7 @@ function tReboqueNoite(){const tr=giveCar('reboque',depotSite.x,depotSite.y-T*.9
   const m={title:'REBOQUE NOCTURNO',text:'Reboca os carros mal estacionados para o depósito',reward:500,time:300,towJob:list,towed:0,
     pts(){const c=P.car;if(c&&c.tow)return [depotSite];return this.towJob.filter(c=>!c.gone&&!c.dead)},sub(){return 'Rebocados: '+this.towed+'/'+this.towJob.length+' · prende-os com clique/J'},
     update(){if(this.towed>=this.towJob.length)return 'win';if(this.towJob.every(c=>c.gone||c.dead)&&this.towed<2)return 'fail:Destruíste os carros'},timeout(){return this.towed>=2?'win':'fail:O tempo acabou'}};
-  for(const c of list)track(c);track(tr);return m}
+  m.ents=list.concat([tr]).map(track);return m}
 
 // ---------- 13. Inês ----------
 const ines={stage:0,told:false};
@@ -113,7 +113,7 @@ function tEncontro(s){const her=placePed(cafeSite.x+20,cafeSite.y+16,'civ');her.
   const dest=s===0?randWalk(900,1500,cafeSite):s===1?walkNear(62*T,3.5*T):walkNear((CITYN-.6)*T,R(46,56)*T);
   const m={title:['O JANTAR','O MIRADOURO','O ENCONTRO'][s],text:'Vai buscar a Inês de carro',reward:s===2?0:300,time:s===0?180:s===1?240:null,stage:0,her:track(her),hp0:0,ambush:[],
     pts(){return this.stage===0?[her]:[dest]},sub(){return this.stage===1&&s<2?'Conduz com cuidado: enjoo '+Math.round(this.sick)+'%':''},sick:0,
-    update(dt){if(her.dead)return 'fail:A Inês ficou ferida';escortPed(her);
+    update(dt){if(her.dead&&this.stage<10)return 'fail:A Inês ficou ferida';escortPed(her);
       if(this.stage===0){if(her.boarded){this.stage=1;this.text=s===2?'Vai ao ponto de encontro junto ao rio':'Leva-a ao destino';this.hp0=P.car.hp}return}
       if(P.car&&s<2){const lost=this.hp0-P.car.hp;if(lost>0){this.sick+=lost*1.2;this.hp0=P.car.hp}const lat=Math.abs(-P.car.vx*Math.sin(P.car.a)+P.car.vy*Math.cos(P.car.a));if(lat>160)this.sick+=dt*8;if(this.sick>=100)return 'fail:A Inês enjoou e pediu para sair'}
       if(this.stage===1&&near(dest,P.car?70:40)){
@@ -153,15 +153,15 @@ function openSchool(){if(M)return dialog('master',['Uma coisa de cada vez.']);co
   if(ending==='C'&&!epiDone.C)ch.unshift({t:'Epílogo: a nova vida',fn:()=>startM(tEpilogo('C'))});ch.push({t:'Sair'});
   dialog('master',['Escola de Condução Fausto. Quarenta anos sem um arranhão.','Aprendido: '+['drift','jturn','abs'].filter(s=>skills[s]).length+'/3 técnicas. Medalhas: slalom '+MEDAL[medals.slalom]+', estacionar '+MEDAL[medals.park]+', linha '+MEDAL[medals.stop]+'.'],ch,null,'Escola de condução')}
 function tLicao(s){const car=schoolCar();
-  const info={drift:['DERRAPAGEM CONTROLADA','Derrapa durante 6 segundos na pista (travão de mão + curva)'],jturn:['J-TURN','Acelera em marcha-atrás e roda 180° com o travão de mão'],abs:['TRAVAGEM A FUNDO','Passa os 300 e pára dentro do círculo']}[s];
+  const info={drift:['DERRAPAGEM CONTROLADA','Derrapa durante 6 segundos na pista (travão de mão + curva)'],jturn:['J-TURN','Acelera em marcha-atrás e vira a direcção para rodar 180°'],abs:['TRAVAGEM A FUNDO','Passa os 300 e pára dentro do círculo']}[s];
   const zone={x:94.5*T,y:62*T};
   return {title:info[0],text:info[1],reward:0,time:60,acc:0,phase:0,t0:0,a0:0,fast:false,ents:[track(car)],
     pts(){return P.car===car?(s==='abs'?[zone]:[]):[car]},sub(){return s==='drift'?'Derrapagem: '+this.acc.toFixed(1)+'/6 s':s==='abs'?(this.fast?'Agora trava!':'Ganha velocidade'):''},
     update(dt){if(P.car!==car)return;const c=car,lat=Math.abs(-c.vx*Math.sin(c.a)+c.vy*Math.cos(c.a));
       if(s==='drift'){if(lat>140)this.acc+=dt;if(this.acc>=6)return 'win'}
-      if(s==='jturn'){if(this.phase===0&&c.fs<-150){this.phase=1;this.t0=now;this.a0=c.a}if(this.phase===1){if(Math.abs(angDiff(this.a0,c.a))>2.6)return 'win';if(now-this.t0>3)this.phase=0}}
+      if(s==='jturn'){if(this.phase===0&&c.fs<-110){this.phase=1;this.t0=now;this.a0=c.a}if(this.phase===1){if(Math.abs(angDiff(this.a0,c.a))>2.6)return 'win';if(now-this.t0>3)this.phase=0}}
       if(s==='abs'){if(Math.abs(c.fs)>300)this.fast=true;if(this.fast&&Math.abs(c.fs)<5){if(hyp(c.x-zone.x,c.y-zone.y)<70)return 'win';this.fast=false;note('Fora do círculo. Outra vez!','#ff9a7a')}}},
-    after(){skills[s]=true;msg('TÉCNICA APRENDIDA',2,'#7fd3ff');note({drift:'Com o travão de mão agarras mais na derrapagem',jturn:'Em marcha-atrás com travão de mão, o carro roda depressa',abs:'O travão de mão trava muito mais'}[s],'#7fd3ff')}}}
+    after(){skills[s]=true;msg('TÉCNICA APRENDIDA',2,'#7fd3ff');note({drift:'Com o travão de mão agarras mais na derrapagem',jturn:'Em marcha-atrás o carro agora roda mais depressa',abs:'O travão de mão trava muito mais'}[s],'#7fd3ff')}}}
 function tDesafio(k){const car=schoolCar();const x=94.5*T;
   if(k==='slalom'){const gates=[];for(let i=0;i<7;i++)gates.push({x:x+(i%2?1:-1)*44,y:(70-i*2.2)*T,cone:{x:x+(i%2?-1:1)*8,y:(70-i*2.2)*T}});
     return {title:'SLALOM',text:'Passa por cada porta do lado marcado',reward:0,time:60,gi:0,pen:0,t:0,started:false,ents:[track(car)],

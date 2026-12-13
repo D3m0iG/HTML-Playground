@@ -65,7 +65,7 @@ function fillPause(){
   $('newsDate').textContent='Edição das '+clockStr()+' · Dia '+(gameDay()+1)+' · '+SEASONS[season()]+' · '+(weather==='sol'?'tempo seco':weather);
   const ul=$('newsList');ul.textContent='';headlines().forEach((t,i)=>{const li=document.createElement(i?'li':'h4');li.textContent=t;ul.appendChild(li)});
   const rows=[['Dinheiro',fmt(P.money)],['Dívida',P.debt>0?fmt(P.debt):'paga'],['Propriedades',props.filter(p=>p.owned).length+'/8'],['Pacotes escondidos',pkgCount()+'/50'],
-    ['Saltos únicos',stuntDone.size+'/10'],['Frenesis',frenzies.filter(f=>f.done).length+'/6'],['Missões de história',storyProg.reduce((a,b)=>a+b,0)+'/15'],['Trabalhos rápidos',stats.jobs],
+    ['Saltos únicos',stuntDone.size+'/10'],['Frenesis',frenzies.filter(f=>f.done).length+'/6'],['Missões de história',storyProg.reduce((a,b)=>a+b,0)+'/14'],['Trabalhos rápidos',stats.jobs],
     ['Favores ao Inspector',copFavors+'/3'],['Colecção (museu)',collection.size+'/'+COLLECT.length],['Graffiti',tagSites.filter(t=>t.done).length+'/'+tagSites.length],['Campeonato',raceWins.filter(Boolean).length+'/3'],
     ['Fugas à polícia',stats.escapes||0],['Voos',stats.flights||0],['Actos heróicos',stats.heroes||0],['Recorde de sobrevivência',survBest?fmtTime(survBest):'—']].concat(GANGS.map((g,i)=>['Respeito '+g.n,g.dead?'sem líder':(resp[i]>0?'+':'')+resp[i]]));
   const gd=$('statGrid');gd.textContent='';for(const [k,v] of rows){const a=document.createElement('span'),b=document.createElement('b');a.textContent=k;b.textContent=v;gd.appendChild(a);gd.appendChild(b)}

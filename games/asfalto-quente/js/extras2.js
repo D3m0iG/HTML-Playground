@@ -92,7 +92,7 @@ function buyFruit(s){if(P.money<20)return note('A fruta custa $20');P.money-=20;
 
 // ---------- 8. funicular e Bairro Alto ----------
 const FUNI={x:69.5*T,y0:2.6*T,y1:18.4*T};
-const funiSites=[{type:'funi',x:FUNI.x-T*.9,y:FUNI.y0+20,name:'Alto',bx:6,by:0},{type:'funi',x:FUNI.x-T*.9,y:FUNI.y1-20,name:'Baixa',bx:6,by:1}];sites.push(...funiSites);
+const funiSites=[{type:'funi',x:FUNI.x-T*.9,y:FUNI.y0+20,name:'Alto',bx:6,by:0},{type:'funi',x:FUNI.x-T*.9,y:FUNI.y1+T*.7,name:'Baixa',bx:6,by:1}];sites.push(...funiSites);
 let funi=null;
 function ensureFuni(){if(funi&&!funi.dead&&cars.includes(funi))return;funi=makeCar('funicular',FUNI.x,FUNI.y1,-Math.PI/2);funi.keep=true;funi.track={x:FUNI.x,y0:FUNI.y0,y1:FUNI.y1,dir:-1,wait:4};funi.fs=0;cars.push(funi)}
 function trackStep(c,dt){const tr=c.track;let v=c.fs||0;c.hp=c.maxhp;c.burning=0;
@@ -251,7 +251,7 @@ function updateRecords(dt){const c=P.car;if(!c||survival||mp.on)return;const sp=
   if(c.heli&&c.alt>.5&&!c.counted){c.counted=true;stats.heliFlights=(stats.heliFlights||0)+1}}
 
 // ---------- 15. lições de condução (efeitos) ----------
-function applySkills(dt){const c=P.car;if(!c||c.boat||c.plane||c.track)return;c.gripK=skills.drift&&c.hand?1.5:1;if(skills.jturn&&c.fs<-60&&c.hand)c.a+=c.steer*2.4*dt}
+function applySkills(dt){const c=P.car;if(!c||c.boat||c.plane||c.track)return;c.gripK=skills.drift&&c.hand?1.5:1;if(skills.jturn&&c.fs<-60)c.a+=c.steer*(c.hand?2.4:1.2)*dt}
 
 // ---------- 47. fotos raras ----------
 const PHOTO_SUBJ=[['heli','Helicóptero da polícia',800,()=>heli&&!heli.down&&onScreen(heli.x,heli.y,0)],['tank','Tanque na cidade',1200,()=>cars.some(c=>c.type==='tanque'&&!c.dead&&onScreen(c.x,c.y,0))],
@@ -374,7 +374,7 @@ const _updateExtras=updateExtras;updateExtras=function(dt){_updateExtras(dt);upd
 
 // ---------- gravação ----------
 const _extraSave=extraSave;extraSave=function(){const o=_extraSave();o.b3={sk:skills,tr:traps,bo:bounty,lp:lastPayDay,pj:proj,cd:classicsDone,brn:barns.filter(b=>b.done).map(b=>b.id),cat:{f:cat.fed,s:cat.streak,g:cat.gift},ps:[...photosSold],pt:[...photosTaken],el:election,ed:epiDone,
-  bj:buddyJailed,md:medals,sb:sombra,mj:momJobs,in:ines,mo:mole,rl:roofLoot.map(l=>l.got?1:0).join(''),tk:tickets,of:P.outfit||null,tr2:treasure,cl:clues};return o};
+  bj:buddyJailed,md:medals,sb:sombra,mj:momJobs,in:ines,mo:mole,rl:roofLoot.map(l=>l.got?1:0).join(''),tk:tickets,of:P.outfit||null,tr2:treasure,cl:clues,cs:casinoDone};return o};
 const _extraLoad=extraLoad;extraLoad=function(x){_extraLoad(x);const b=x&&x.b3;if(!b)return;try{Object.assign(skills,b.sk||{});Object.assign(traps,b.tr||{});bounty=b.bo||0;lastPayDay=b.lp!=null?b.lp:gameDay();Object.assign(proj,b.pj||{});classicsDone=b.cd||0;(b.brn||[]).forEach(i=>{if(barns[i])barns[i].done=true});
   if(b.cat){cat.fed=b.cat.f;cat.streak=b.cat.s;cat.gift=b.cat.g}(b.ps||[]).forEach(k=>photosSold.add(k));(b.pt||[]).forEach(k=>photosTaken.add(k));election=b.el||null;epiDone=b.ed||{};buddyJailed=!!b.bj;Object.assign(medals,b.md||{});Object.assign(sombra,b.sb||{});momJobs=b.mj||0;Object.assign(ines,b.in||{});Object.assign(mole,b.mo||{});
-  if(b.rl)for(let i=0;i<roofLoot.length;i++)roofLoot[i].got=b.rl[i]==='1';tickets=b.tk||0;if(b.of)P.outfit=b.of;if(b.tr2)Object.assign(treasure,b.tr2);if(b.cl)clues=b.cl}catch(e){}};
+  if(b.rl)for(let i=0;i<roofLoot.length;i++)roofLoot[i].got=b.rl[i]==='1';tickets=b.tk||0;if(b.of)P.outfit=b.of;if(b.tr2)Object.assign(treasure,b.tr2);if(b.cl)clues=b.cl;casinoDone=!!b.cs}catch(e){}};
