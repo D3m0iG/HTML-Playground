@@ -1,0 +1,1 @@
+function e(e){if(e<=0||e>2**32)throw RangeError(`max fora do intervalo`);let t=2**32-2**32%e,n=new Uint32Array(1);do crypto.getRandomValues(n);while(n[0]>=t);return n[0]%e}function t(t){let n=[...t];for(let t=n.length-1;t>0;t--){let r=e(t+1);[n[t],n[r]]=[n[r],n[t]]}return n}export{e as n,t};

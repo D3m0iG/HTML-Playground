@@ -1,0 +1,1 @@
+import{i as e}from"./conversao-DbYFm-ZL.js";import{s as t}from"./index-BV2rU3_b.js";import{u as n}from"./campos-CM7eu4Ir.js";import{dt as r}from"./arranque-DPy9ATWK.js";var i=r();function a(){return i.jsx(n,{id:`yaml-para-json`,rotuloEntrada:`YAML`,transformar:e,nomeFicheiro:t(`dados.json`),tipo:`application/json`})}export{a as default};

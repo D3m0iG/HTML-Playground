@@ -13,6 +13,7 @@ Também é possível abrir `index.html` diretamente no navegador. Não é necess
 - `index.html`: biblioteca de jogos.
 - `games/catalog.js`: catálogo dos jogos publicados.
 - `games/<slug>/index.html`: cada jogo numa pasta independente.
+- `toolvana/`: Toolvana para o browser (não é um jogo; fica fora do catálogo). Gerada no repositório `caixa-de-ferramentas` com `scripts/versao-web.mjs`; não editar à mão.
 - `experiments/`: experiências ainda não publicadas.
 - `assets/`: recursos partilhados.
 - `archive/`: projetos arquivados.

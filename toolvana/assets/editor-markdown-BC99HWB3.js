@@ -1,0 +1,7 @@
+import{C as e,dt as t,jt as n,st as r,y as i}from"./arranque-DPy9ATWK.js";import{s as a}from"./index-BV2rU3_b.js";import{t as o}from"./markdown-DeOw48w0.js";import{l as s,o as c,p as l,t as u}from"./campos-CM7eu4Ir.js";var d=n(),f=t(),p=r(`editor-markdown:rascunho`,{texto:``,nome:a(`documento.md`)});function m(){d.use(p.pronto);let{texto:t,nome:n}=p.usar(),r=e=>p.definir(t=>({...t,texto:e})),[m,h]=d.useState(`ambos`),g=()=>!t.trim()||confirm(a(`O que está no editor vai ser apagado. Continuar?`));return f.jsxs(i,{id:`editor-markdown`,children:[f.jsxs(`div`,{className:`linha`,children:[f.jsx(c,{rotulo:a(`Abrir ficheiro .md`),aceitar:`.md,.markdown,text/markdown,text/plain`,escolher:async([t])=>{t&&g()&&p.definir({nome:t.name,texto:await e(t)})}}),f.jsx(s,{rotulo:a(`Vista`),valor:m,mudar:h,opcoes:[[`editar`,a(`Editar`)],[`ambos`,a(`Lado a lado`)],[`ver`,a(`Pré-visualizar`)]]}),f.jsx(`button`,{className:`botao`,style:{marginBottom:12},disabled:!t,onClick:()=>{g()&&p.definir({nome:a(`documento.md`),texto:``})},children:a(`Limpar`)})]}),f.jsxs(`div`,{className:m===`ambos`?`duas-colunas`:void 0,children:[m!==`ver`&&f.jsx(u,{rotulo:`Markdown`,valor:t,mudar:r,placeholder:a(`# Título
+
+- [ ] tarefa
+
+| a | b |
+|---|---|
+| 1 | 2 |`)}),m!==`editar`&&f.jsx(`div`,{className:`resultado markdown`,dangerouslySetInnerHTML:{__html:o(t)}})]}),f.jsx(l,{texto:t,ficheiro:t?{nome:n,blob:new Blob([t],{type:`text/markdown`})}:void 0}),f.jsx(`p`,{className:`ajuda`,children:a(`O que escreves fica guardado neste telemóvel até limpares.`)})]})}export{m as default};

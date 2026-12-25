@@ -1,0 +1,1 @@
+import{ImagensParaPdf as e}from"./jpg-para-pdf-B5MPd3zY.js";import{dt as t}from"./arranque-DPy9ATWK.js";var n=t();function r(){return n.jsx(e,{id:`png-para-pdf`,aceitar:`image/png,image/webp,image/jpeg`,folhaInicial:`imagem`})}export{r as default};

@@ -1,0 +1,3 @@
+import{dt as e,jt as t}from"./arranque-DPy9ATWK.js";import{s as n}from"./index-BV2rU3_b.js";import{n as r,u as i}from"./campos-CM7eu4Ir.js";var a=t(),o=e();function s(){let[e,t]=a.useState(!0);return o.jsx(i,{id:`remover-quebras-linha`,rotuloEntrada:n(`Texto com linhas partidas`),transformar:t=>function(e,t){let n=e=>e.split(/\r?\n/).map(e=>e.trim()).filter(Boolean).join(` `).replace(/(\p{L})- (\p{Ll})/gu,`$1$2`).replace(/\s{2,}/g,` `);return t?e.split(/\r?\n\s*\r?\n/).map(n).filter(Boolean).join(`
+
+`):n(e)}(t,e),opcoes:o.jsx(r,{rotulo:n(`Manter parágrafos (linha vazia)`),valor:e,mudar:t})})}export{s as default};

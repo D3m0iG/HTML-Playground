@@ -1,0 +1,1 @@
+import{ot as e}from"./arranque-DPy9ATWK.js";var t=e(`opcoes`,{});function n(e,n,r=()=>!0){let i=t.usar()[e];return[i!==void 0&&typeof i==typeof n&&r(i)?i:n,n=>t.definir(t=>({...t,[e]:n}))]}export{n as t};

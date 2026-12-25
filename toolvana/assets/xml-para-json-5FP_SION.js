@@ -1,0 +1,1 @@
+import{s as e}from"./index-BV2rU3_b.js";import{r as t}from"./xml-buhfxRLj.js";import{u as n}from"./campos-CM7eu4Ir.js";import{dt as r}from"./arranque-DPy9ATWK.js";var i=r();function a(){return i.jsx(n,{id:`xml-para-json`,rotuloEntrada:`XML`,transformar:t,nomeFicheiro:e(`dados.json`),tipo:`application/json`})}export{a as default};

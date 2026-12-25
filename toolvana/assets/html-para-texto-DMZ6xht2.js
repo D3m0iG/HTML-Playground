@@ -1,0 +1,1 @@
+import{n as e}from"./html-texto-nWowqLpm.js";import{s as t}from"./index-BV2rU3_b.js";import{u as n}from"./campos-CM7eu4Ir.js";import{dt as r}from"./arranque-DPy9ATWK.js";var i=r();function a(){return i.jsx(n,{id:`html-para-texto`,rotuloEntrada:`HTML`,transformar:e,nomeFicheiro:t(`texto.txt`)})}export{a as default};
