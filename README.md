@@ -15,6 +15,7 @@ Também é possível abrir `index.html` diretamente no navegador. Não é necess
 - `games/<slug>/index.html`: cada jogo numa pasta independente.
 - `toolvana/`: Toolvana para o browser (não é um jogo; fica fora do catálogo). Gerada no repositório `caixa-de-ferramentas` com `scripts/versao-web.mjs`; não editar à mão.
 - `experiments/`: experiências ainda não publicadas.
+- `experiments/video-viagens-timeline/`: faz um vídeo anual das viagens a partir da Timeline da Google. Corre no PC com Node (não é um jogo; fica fora do catálogo).
 - `assets/`: recursos partilhados.
 - `archive/`: projetos arquivados.
 - `templates/game/`: ponto de partida para novos jogos.

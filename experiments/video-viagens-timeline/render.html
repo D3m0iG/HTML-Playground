@@ -1,0 +1,79 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" width="1080" height="1920"></canvas><script>
+const W=1080,H=1920,FPS=60,FY=.55; // FY: centro vertical da zona útil (o texto ocupa o topo)
+const Q=new URLSearchParams(location.search),ctx=document.getElementById('c').getContext('2d',{alpha:false,willReadFrequently:true}); // CPU: a placa gráfica perdia o contexto com vários processos
+document.getElementById('c').addEventListener('contextlost',()=>fetch('/erro',{method:'POST',body:'contexto do canvas perdido'}));
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const num=n=>Math.round(n).toLocaleString('pt-PT',{useGrouping:'always'}).replace(/\s/g,'\u2009');
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),cor=(i,l=62)=>`hsl(${(i*137.508+200)%360} 92% ${l}%)`;
+function caminho(ls,fecha){return new Path2D(ls.map(l=>'M'+l.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+(fecha?'Z':'')).join(''));}
+function ruido(){ // textura de areia repetível, 512 px
+  const N=512,o=new Float32Array(N*N);let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(const [g,a] of [[4,.4],[8,.3],[16,.2],[32,.12],[128,.06]]){const v=Array.from({length:g*g},rnd),c=N/g;
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){const X=x/c,Y=y/c,i=X|0,j=Y|0,s=t=>t*t*(3-2*t),u=s(X-i),w=s(Y-j),V=(p,q)=>v[(q%g)*g+p%g];
+      o[y*N+x]+=a*((V(i,j)*(1-u)+V(i+1,j)*u)*(1-w)+(V(i,j+1)*(1-u)+V(i+1,j+1)*u)*w);}}
+  const k=new OffscreenCanvas(N,N),x=k.getContext('2d',{willReadFrequently:true}),im=x.createImageData(N,N);
+  for(let i=0;i<N*N;i++){const t=clamp((o[i]-.3)/.48,0,1);im.data.set([128+t*50,92+t*38,56+t*28,255],i*4);}
+  x.putImageData(im,0,0);return ctx.createPattern(k,'repeat');}
+let D,cam,T1;
+function prepara(){
+  T1=D.beats.at(-1).t1;
+  D.trips.forEach(t=>{t.L=[0];for(let i=1;i<t.p.length;i++)t.L.push(t.L[i-1]+Math.hypot(t.p[i][0]-t.p[i-1][0],t.p[i][1]-t.p[i-1][1]));t.path=caminho([t.p]);
+    t.bb=t.p.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[1e9,1e9,-1e9,-1e9]);});
+  let km=0;for(const b of D.beats){b.km0=km;b.ids.forEach((i,k)=>{km+=D.trips[i].km;D.trips[i].fim=i===b.dest?b.t1:b.t0+(b.t1-b.t0)*(k+1)/b.ids.length;});b.km1=km;}
+  D.pat=[ruido(),ruido()];
+  cam=D.cam;D.info={kmFinal:km};
+}
+function ponto(t,u){const L=t.L.at(-1)*u;let i=1;while(i<t.L.length-1&&t.L[i]<L)i++;const d=t.L[i]-t.L[i-1]||1,f=clamp((L-t.L[i-1])/d,0,1),a=t.p[i-1],b=t.p[i]||a;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,i};}
+// terra, lagos e linhas cortados a uma zona um pouco maior do que o ecrã, reutilizados enquanto servirem
+let BC;const cx4=l=>l.bb||(l.bb=l.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[1e9,1e9,-1e9,-1e9]));
+function corta(q,B){for(const [e,v,s] of [[0,B[0],1],[0,B[2],-1],[1,B[1],1],[1,B[3],-1]]){const o=[];for(let i=0,a=q.at(-1);i<q.length;a=q[i++]){const p=q[i],x=(p[e]-v)*s>=0,y=(a[e]-v)*s>=0;if(x!==y){const f=(v-a[e])/(p[e]-a[e]);o.push([a[0]+f*(p[0]-a[0]),a[1]+f*(p[1]-a[1])]);}if(x)o.push(p);}q=o;if(!q.length)break;}return q;}
+function base(cx,cy,s){const w=W/2/s,h=H*FY/s,n=s>1.8?0:s>.5?1:2,v=[cx-w-30/s,cy-h-30/s,cx+w+30/s,cy+h+30/s];
+  if(BC&&BC.n===n&&v.every((x,i)=>i<2?x>BC.B[i]:x<BC.B[i])&&s<BC.s*2)return BC;
+  const B=[cx-w*1.8,cy-h*1.5,cx+w*1.8,cy+h*1.5],toca=l=>{const b=cx4(l);return b[2]>B[0]&&b[0]<B[2]&&b[3]>B[1]&&b[1]<B[3];},pol=a=>caminho(a.filter(toca).map(l=>corta(l,B)).filter(l=>l.length>2),1);
+  return BC={n,B,s,terra:pol(D.costa[n]),lagos:pol(D.lagos[n]),est:caminho(D.estradas.filter(toca)),fr:caminho(D.front.filter(toca))};}
+function texto(s,x,y,f,c='#fff',o=8){ctx.font=f;ctx.lineJoin='round';ctx.strokeStyle='rgba(4,10,18,.85)';ctx.lineWidth=o;ctx.strokeText(s,x,y);ctx.fillStyle=c;ctx.fillText(s,x,y);}
+function quadro(f){
+  const t=f/FPS,{x:cx,y:cy,s}=cam[f],mundo=()=>ctx.setTransform(s,0,0,s,W/2-cx*s,H*FY-cy*s),ecra=()=>ctx.setTransform(1,0,0,1,0,0);
+  const vis=b=>(b[2]-cx)*s>-W/2-20&&(b[0]-cx)*s<W/2+20&&(b[3]-cy)*s>-H*FY-20&&(b[1]-cy)*s<H*(1-FY)+20;
+  ecra();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#06172a';ctx.fillRect(0,0,W,H);
+  mundo();ctx.lineJoin=ctx.lineCap='round';const b=base(cx,cy,s),terra=b.terra;
+  ctx.strokeStyle='rgba(38,84,98,.5)';ctx.lineWidth=10/s;ctx.stroke(terra);
+  const z=Math.log2(s),L=Math.floor(z);[[L,1],[L+1,z-L]].forEach(([l,a],k)=>{D.pat[k].setTransform(new DOMMatrix().scale(1.6/2**l));ctx.globalAlpha=a;ctx.fillStyle=D.pat[k];ctx.fill(terra);});ctx.globalAlpha=1;
+  ctx.strokeStyle='rgba(66,46,26,.75)';ctx.lineWidth=1.6/s;ctx.stroke(terra);
+  ctx.fillStyle='#06172a';ctx.fill(b.lagos);
+  ctx.strokeStyle='rgba(226,190,142,.3)';ctx.lineWidth=1.5/s;ctx.stroke(b.est);
+  ctx.strokeStyle='rgba(38,24,12,.6)';ctx.lineWidth=2.6/s;ctx.stroke(b.fr);
+  // viagens feitas: finas e translúcidas; as mais recentes ainda brilham
+  const B=D.beats.find(b=>t<b.t1),D_=B&&D.trips[B.dest];
+  for(let i=0;i<D.trips.length;i++){const T=D.trips[i];if(T.fim>t)continue;if(!vis(T.bb))continue;const g=Math.exp(-(t-T.fim)/.35);
+    if(g>.04){ctx.globalAlpha=.3*g;ctx.strokeStyle=cor(i);ctx.lineWidth=20*g/s;ctx.stroke(T.path);}
+    ctx.globalAlpha=.55+.45*g;ctx.strokeStyle=cor(i,62+8*g);ctx.lineWidth=(B?2.8+4.5*g:2.8+4.5*g+clamp((t-T1)/.5,0,1))/s;ctx.stroke(T.path);}
+  ctx.globalAlpha=1;let hd;
+  if(B){const u=(t-B.t0)/(B.t1-B.t0);hd=ponto(D_,u);const p=new Path2D();p.moveTo(...D_.p[0]);for(let i=1;i<hd.i;i++)p.lineTo(...D_.p[i]);p.lineTo(hd.x,hd.y);
+    for(const [w,a,l] of [[30,.16,60],[17,.3,60],[8,1,64],[3,.75,86]]){ctx.globalAlpha=a;ctx.lineWidth=w/s;ctx.strokeStyle=cor(B.dest,l);ctx.stroke(p);}ctx.globalAlpha=1;}
+  ecra();ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  for(const c of D.cid){if(s<c.z)continue;const X=(c.x-cx)*s+W/2,Y=(c.y-cy)*s+H*FY;if(X<-150||X>W+150||Y<345||Y>H-90)continue;
+    ctx.globalAlpha=clamp((s/c.z-1)/.15,0,1)*clamp((Y-345)/60,0,1)*clamp((H-90-Y)/60,0,1);ctx.fillStyle='rgba(4,10,18,.8)';ctx.beginPath();ctx.arc(X,Y,7,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X,Y,4.5,0,7);ctx.fill();
+    texto(c.nome,X,Y-15,'600 27px "Segoe UI"','#fff',6);}
+  ctx.globalAlpha=1;
+  if(B){const X=(hd.x-cx)*s+W/2,Y=(hd.y-cy)*s+H*FY,c=cor(B.dest);
+    ctx.globalAlpha=.45;ctx.fillStyle=c;ctx.beginPath();ctx.arc(X,Y,25,0,7);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X,Y,12,0,7);ctx.fill();
+    const k=D_.km*(B.t1-B.t0>.25?(t-B.t0)/(B.t1-B.t0):1),r=k<1?`+${Math.max(1,Math.round(k*1000))} m`:`+${num(k)} km`;
+    ctx.font='700 31px "Segoe UI"';const w=ctx.measureText(r).width+40,px=clamp(X,w/2+16,W-w/2-16);
+    ctx.fillStyle='rgba(12,18,30,.94)';ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(px-w/2,Y+30,w,50,25);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.fillText(r,px,Y+65);}
+  let g=ctx.createLinearGradient(0,0,0,430);g.addColorStop(0,'rgba(2,7,14,.92)');g.addColorStop(.6,'rgba(2,7,14,.6)');g.addColorStop(1,'rgba(2,7,14,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,430);
+  g=ctx.createLinearGradient(0,H-300,0,H);g.addColorStop(0,'rgba(2,7,14,0)');g.addColorStop(1,'rgba(2,7,14,.88)');ctx.fillStyle=g;ctx.fillRect(0,H-300,W,300);
+  const km=B?B.km0+(B.km1-B.km0)*(t-B.t0)/(B.t1-B.t0):D.total;
+  texto(num(km)+' km',W/2,186,'900 112px "Segoe UI Black","Segoe UI"','#fff',10);
+  if(B)texto(`${MES[D_.mes]} ${D.ano}`,W/2,248,'700 44px "Segoe UI"');else{const e=clamp((t-T1)/.35,0,1);ctx.globalAlpha=e;texto(`${num(D.trips.length)} viagens • ${D.ano}`,W/2,248,'700 44px "Segoe UI"','#ffc558');ctx.globalAlpha=1;}
+  texto('As minhas viagens '+D.ano,W/2,300,'600 31px "Segoe UI"');
+  texto('Mapa: costa GSHHG • estradas e fronteiras Natural Earth • cidades GeoNames',W/2,H-44,'600 22px "Segoe UI"','rgba(255,255,255,.9)',5);
+}
+(async()=>{try{
+  D=await(await fetch('/cena.json')).json();prepara();await fetch('/log',{method:'POST',body:JSON.stringify(D.info)});
+  const fs=Q.get('lista')?Q.get('lista').split(',').map(Number):Array.from({length:Q.get('ate')-Q.get('de')},(_,i)=>i+ +Q.get('de'));
+  let pend=[];const c=document.getElementById('c');
+  for(const f of fs){quadro(f);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.96));pend.push(fetch('/f?n='+f,{method:'POST',body:b}));if(pend.length>3)await pend.shift();}
+  await Promise.all(pend);await fetch('/fim',{method:'POST'});
+}catch(e){await fetch('/erro',{method:'POST',body:String(e.stack||e)});}})();
+</script>
